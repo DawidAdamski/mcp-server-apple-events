@@ -120,8 +120,8 @@ new one, for example `note` to `Use "notes".`
 2. Record schemas require only `id` and `title`, or the keys that a result
    always has. Other known fields are listed with types. Extra fields are
    allowed.
-3. Delete results are `{ id }`, `{ name }` or `{ id, subtaskId }`, matching the
-   input fields of `reminders_delete`.
+3. Delete results repeat the input: `{ id }` for reminders and events, `{ name }`
+   for lists, `{ reminderId, subtaskId }` for subtasks.
 
 ### Test plan
 
@@ -131,11 +131,12 @@ new one, for example `note` to `Use "notes".`
 - `splitAlarms`: zero, negative minutes, positive offset, 90 seconds, absolute
   date, location.
 - Priority 2 matches `high`; 7 matches `low`.
-- Results of all eleven tools validate against their `outputSchema` through an
+- Results of all twelve tools validate against their `outputSchema` through an
   SDK client on `InMemoryTransport`, using CLI fixtures that contain `null` in
   every nullable field.
 - No old field name appears in `definitions.ts`.
 
 ### Acceptance
 
-All tests pass, and the total evaluation pass count does not drop.
+All tests pass, and an evaluation run labelled `contract` shows no confirmed
+regression.

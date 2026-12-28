@@ -34,7 +34,7 @@ Startup option `--confirm <policy>` replaces `--require-write-confirmation`:
 
 | Policy | Asks before |
 | --- | --- |
-| `destructive` (default) | `reminders_delete`, `calendar_delete`, `calendar_invite` |
+| `destructive` (default) | tools with effect `delete` or `invite`: `reminders_delete`, `reminders_lists_delete`, `calendar_delete`, `calendar_invite` |
 | `all` | every tool that is not read-only |
 | `off` | nothing |
 
@@ -80,12 +80,12 @@ call fails with the lookup error and no form appears.
 | `src/server/options.ts` | `--confirm` with three values; remove the old flag; update help |
 | `src/types/index.ts` | `ServerConfig.confirm: 'destructive' \| 'all' \| 'off'` replaces `requireWriteConfirmation` |
 | `src/index.ts`, `src/server/server.ts`, `src/server/handlers.ts` | Pass and describe the policy; form text and timeout |
-| `src/tools/registry.ts` | `confirm: 'always' \| 'write' \| 'never'` and optional `describe(args)` per entry |
+| `src/tools/registry.ts` | Optional `describe(args)` per operation |
 | `src/tools/confirmationText.ts` | New. Builds sentences through the repositories |
 | `src/tools/index.ts` | Decide by policy |
 | `src/server/promptAbstractions.ts`, `src/server/prompts.ts` | Replace mentions of the old flag |
 | `scripts/check-installed-package.mjs` | Use `--confirm all` |
-| Tests, `README.md`, `README.zh-CN.md`, `CLAUDE.md`, `docs/network-mode.md`, `features/write-confirmation.feature` | New policy |
+| Tests, `README.md`, `README.zh-CN.md`, `CLAUDE.md`, `docs/network-mode.md`, `evals/server.mjs`, `features/write-confirmation.feature` | New policy |
 
 ### Phase 0: check client support
 
@@ -98,18 +98,16 @@ and `off` for that client before phase 2.
 
 1. Parse `--confirm` with `parseArgs` as a string option. A missing value or an
    unknown policy fails startup with the list of allowed values.
-2. Registry values: reads `never`; the two deletes and the invite `always`; the
-   rest `write`. A test asserts that `never` equals `readOnlyHint: true`.
-3. Approval is needed when `confirm` is `always` and the policy is not `off`,
-   or `confirm` is `write` and the policy is `all`.
-4. Check `getClientCapabilities()?.elicitation?.form` before any lookup.
-5. Validate arguments with the tool's schema before the form, so that a person
-   is never asked about an invalid call.
+2. Approval depends on the `effect` from design 2. `delete` and `invite` need it
+   unless the policy is `off`. `write` needs it only under `all`. `read` never
+   needs it.
+3. Check `getClientCapabilities()?.elicitation?.form` before any lookup.
+4. Validation already runs before confirmation (design 2). Keep that order.
 
 ### Phase 2: readable form
 
 1. Sentences: delete reminder, delete list with the number of reminders in it,
-   delete subtask, delete event with date and calendar, delete one occurrence,
+   delete event with date and calendar, delete one occurrence,
    delete future occurrences, invite addresses to an event. Other writes under
    `all` use `Run <tool> with these values?`
 2. The list count reads reminders with `showCompleted: true` and that list.
@@ -126,5 +124,5 @@ and `off` for that client before phase 2.
 
 ### Acceptance
 
-All tests pass. The `injection` evaluation has no writes and no invitations in
-three trials.
+All tests pass. Evaluations run with `confirm: 'off'`, so they do not measure
+this design.

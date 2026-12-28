@@ -4,62 +4,86 @@
 
 ### Problem
 
-Each of the four main tools mixes reading, writing and deleting behind an
-`action` field. Hosts grant permission per tool, and MCP annotations describe a
-whole tool. A user therefore cannot allow all reads and still be asked before a
+Four of the five tools mix reading, writing and deleting behind an `action`
+field. Hosts grant permission per tool, and MCP annotations describe a whole
+tool. A user therefore cannot allow all reads and still be asked before a
 deletion. The server also sends no annotations, so a host cannot tell that
 `calendar_calendars` only reads.
 
+### Current behavior
+
+`handleToolCall` in `src/tools/index.ts` clones the arguments, rejects an
+unknown action, and calls a confirmation callback for every action except
+`read`. The callback in `src/server/handlers.ts` approves without asking unless
+the server was started with `--require-write-confirmation`. With that option it
+shows an MCP form, and a refused form returns an error and changes nothing.
+
 ### Goals
 
-- One tool has one permission meaning: read, write, delete or invite.
-- Every tool carries accurate annotations.
-- The tool list costs no more context than today. The baseline is 15,804
-  characters of JSON across five tools.
+- Each tool has one effect: read, write, delete or invite.
+- Every tool carries all four MCP annotation hints.
+- An invalid call never reaches the confirmation step.
+
+An invite adds recipients to an event. A calendar write or delete can still
+notify people who are already on the event. The tool descriptions state this.
 
 ### Non-goals
 
-- Changing field names (design 5), limits (design 4) or description wording
-  beyond what the split requires (design 6).
+- Changing field names ([design 5](05-output-contract.md)), limits
+  ([design 4](04-bounded-responses.md)) or descriptions beyond what the split
+  requires ([design 6](06-tool-descriptions.md)).
+- Turning confirmation on by default ([design 8](08-write-confirmation.md)).
 - Aliases for old tool names.
 
 ### Proposed tools
 
-| Tool | Replaces | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
-| --- | --- | --- | --- | --- | --- |
-| `reminders_read` | `reminders_tasks` read, `reminders_subtasks` read | true | false | true | false |
-| `reminders_lists_read` | `reminders_lists` read | true | false | true | false |
-| `reminders_write` | `reminders_tasks` create, update | false | true | false | false |
-| `reminders_lists_write` | `reminders_lists` create, update | false | true | false | false |
-| `reminders_subtasks_write` | `reminders_subtasks` create, update, reorder | false | true | false | false |
-| `reminders_delete` | delete on reminders, lists, subtasks | false | true | true | false |
-| `calendar_read` | `calendar_events` read | true | false | true | false |
-| `calendar_calendars_read` | `calendar_calendars` | true | false | true | false |
-| `calendar_write` | `calendar_events` create, update | false | true | false | true |
-| `calendar_delete` | `calendar_events` delete | false | true | false | true |
-| `calendar_invite` | `calendar_events` update with `attendees` | false | true | false | true |
+| Tool | Effect | Replaces | read-only | destructive | idempotent | open-world |
+| --- | --- | --- | --- | --- | --- | --- |
+| `reminders_read` | read | `reminders_tasks` read, `reminders_subtasks` read | true | false | true | false |
+| `reminders_lists_read` | read | `reminders_lists` read | true | false | true | false |
+| `reminders_write` | write | `reminders_tasks` create, update | false | true | false | false |
+| `reminders_lists_write` | write | `reminders_lists` create, update | false | true | false | false |
+| `reminders_subtasks_write` | write | `reminders_subtasks` create, update, delete, reorder, toggle | false | true | false | false |
+| `reminders_delete` | delete | `reminders_tasks` delete | false | true | true | false |
+| `reminders_lists_delete` | delete | `reminders_lists` delete | false | true | false | false |
+| `calendar_read` | read | `calendar_events` read | true | false | true | false |
+| `calendar_calendars_read` | read | `calendar_calendars` | true | false | true | false |
+| `calendar_write` | write | `calendar_events` create, update | false | true | false | true |
+| `calendar_delete` | delete | `calendar_events` delete | false | true | false | true |
+| `calendar_invite` | invite | `calendar_events` update with `attendees` | false | true | false | true |
 
-Reasons for the less obvious values:
+Reasons for the less obvious values and choices:
 
-- Write tools are marked destructive because an update overwrites values. MCP
-  defines a non-destructive write as additive only.
-- Calendar writes and deletions are open-world because changing an event that
-  has attendees can notify them.
-- `calendar_delete` is not idempotent. A repeated single-occurrence delete can
-  address a different occurrence.
-- `calendar_invite` is separate because it sends messages to other people. The
-  handler already refuses to combine attendees with other fields.
-- Subtask reads disappear because a reminder read by ID already returns
-  `subtasks`. `toggle` disappears because `update` with `completed` is explicit
-  and safe to repeat.
+- Write tools are destructive because an update overwrites values. MCP
+  describes a non-destructive write as additive only.
+- Deleting a list by name is not safe to repeat: a second list can have the same
+  name. Deleting a reminder uses an ID, so a repeat has no further effect.
+- `calendar_delete` is marked non-idempotent as a precaution. Repeating a delete
+  with the same `occurrenceDate` adds no second exception. The effect of
+  repeating a `this-event` delete without it has not been tested.
+- `calendar_invite` only appends attendees, so it destroys no data. It is marked
+  destructive on purpose, because a sent invitation cannot be recalled. A repeat
+  can add the same address twice.
+- Subtask removal stays a write. It edits the notes of one reminder.
+- `toggle` is removed. `update` with `completed` replaces it and is safe to
+  repeat.
+- The subtask read is removed. A reminder read by ID returns `subtasks` when
+  there are any and omits the field when there are none
+  (`reminderRepository.ts`, `mapReminder`).
+
+Network mode serves the same tools as before. `calendar_invite` raises
+`NotSupportedInThisModeError` from `HttpCalendarRepository.addAttendees`, as the
+attendee update does today.
 
 ### Architecture
 
-A registry replaces the parallel `TOOLS` array, `TOOL_ROUTER_MAP` and the
-`action !== 'read'` check. Each entry holds the definition (name, description,
-input schema, annotations) and its handler or handlers by action. Whether a
-call needs confirmation derives from `annotations.readOnlyHint`, so the
-permission metadata and the enforcement cannot disagree.
+A registry in `src/tools/registry.ts` replaces the `TOOLS` array and
+`TOOL_ROUTER_MAP`. Each entry holds the definition, an `effect`, a `validate`
+function and a handler. `readOnlyHint` and the confirmation decision both derive
+from `effect`. The other three hints are written out per tool.
+
+The order in `handleToolCall` is: find the tool, clone the arguments, validate
+action and fields, confirm when `effect` is not `read`, run the handler.
 
 ### Alternatives considered
 
@@ -67,83 +91,102 @@ permission metadata and the enforcement cannot disagree.
 | --- | --- |
 | Keep five tools and add annotations | A mixed tool must be marked destructive, so reads still cannot be allowed separately. |
 | Four tools: read and write per domain | Deletions and invitations stay inside write permission. |
-| One tool per operation, about 17 | More names to choose from, repeated schemas. |
-| Put lists and subtasks behind a `target` field in `reminders_write` | One schema would hold fields that only apply to some targets. That is the problem design 3 removes. |
+| One `reminders_delete` with a `target` field for reminders, lists and subtasks | Removing a checklist line and a whole list would share one permission, and fields would apply only to some targets. |
+| A separate `reminders_create` marked non-destructive | It would let a user allow new reminders without allowing edits. It repeats the largest input schema. It can be added later without changing other tools. |
+| One tool per operation, about 17 | More names to choose from and repeated schemas. |
 
 ### Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
-| Eleven names may confuse a model more than five | Compare evaluation results with the baseline. If the total pass count drops, merge the two `*_lists_*` tools into their parents before design 3. |
-| Hosts ignore annotations | Annotations are hints. Design 8 enforces confirmation on the server. |
-| Existing host permissions refer to old names | The README lists the mapping. The user grants permission again. |
+| Twelve names confuse a model more than five | Apply the comparison rule in [design 1](01-agent-evaluations.md). On a confirmed regression, read the call logs. If they show the wrong tool, fix names or descriptions first. If that fails, merge `reminders_lists_read` and `calendar_calendars_read` into one read tool; both only return names. |
+| The tool list grows | It is 15,810 characters today (`JSON.stringify(TOOLS).length` at commit `649c401`). Annotations add about 100 characters per tool. Record the new size here; design 6 sets the limit. |
+| A host ignores annotations | Annotations are hints. Until design 8 is merged, the server asks only with `--require-write-confirmation`, as today. |
+| An entry has the wrong `effect` | A literal test asserts the whole table above. |
+| Old host rules stop matching | An old "allow" is asked again. An old "deny" or "ask" rule silently stops protecting. The README mapping tells users to move those rules before they upgrade. |
+| Two lists share a name | `resolveListIdByName` takes the first match today. It will refuse when more than one matches. |
 
 ## Implementation plan
+
+The split and the registry land together. A registry with the old mixed tools
+could not hold one effect per tool.
 
 ### Files
 
 | Path | Change |
 | --- | --- |
-| `src/utils/constants.ts` | Replace `TOOLS` names with the eleven names |
-| `src/types/index.ts` | Replace the five `*ToolArgs` types and action constants with one type per tool |
-| `src/tools/registry.ts` | New. Registry type and entries |
-| `src/tools/definitions.ts` | Export definitions per tool, with annotations; fields copied from the current union, narrowed to the tool |
-| `src/tools/index.ts` | `handleToolCall` looks up the registry; `TOOLS` is derived from it |
-| `src/tools/handlers/calendarHandlers.ts` | Move the attendee branch to `handleInviteCalendarAttendees`; drop the "update attendees on their own" check |
+| `src/utils/constants.ts` | The twelve names |
+| `src/types/index.ts` | One argument type per tool; remove the five `*ToolArgs` types and unused action constants |
+| `src/tools/registry.ts` | New. Entries and the derived `TOOLS` |
+| `src/tools/definitions.ts` | One definition per tool without annotations |
+| `src/tools/index.ts` | `handleToolCall`; re-export `TOOLS` from the registry |
+| `src/server/server.ts` | Import `TOOLS` from `../tools/index.js` |
+| `src/server/handlers.ts` | New argument types |
+| `src/tools/handlers/shared.ts` | `extractAndValidateArgs` accepts `Record<string, unknown>` |
+| `src/tools/handlers/reminderHandlers.ts`, `listHandlers.ts` | New argument types |
+| `src/tools/handlers/calendarHandlers.ts` | Move the attendee branch to `handleInviteCalendarAttendees` |
 | `src/tools/handlers/subtaskHandlers.ts` | Remove `handleReadSubtasks` and `handleToggleSubtask` |
-| `src/tools/handlers/index.ts` | Update exports |
-| `src/utils/subtaskUtils.ts` | Remove `toggleSubtask` if nothing else uses it |
-| `src/validation/schemas.ts` | Remove `attendees` from `UpdateCalendarEventSchema`; add `InviteCalendarAttendeesSchema` (`id`, required `attendees`) and `DeleteReminderItemSchema`; remove `ReadSubtasksSchema` and `ToggleSubtaskSchema` |
-| `src/server/promptAbstractions.ts` | Line 127: `calendar_events` becomes `calendar_write` |
-| `src/server/server.ts` | No logic change; its text already derives from `TOOLS` |
-| Tests under `src/` that name old tools | Update names; see Test plan |
-| `README.md`, `README.zh-CN.md`, `CLAUDE.md`, `GEMINI.md`, `docs/network-mode.md`, `docs/migration-to-event-cli.md`, `features/*.feature` | Update names; README gets the mapping table |
+| `src/tools/handlers/index.ts` | Exports |
+| `src/utils/subtaskUtils.ts` | Remove `toggleSubtask`; only the removed handler uses it |
+| `src/utils/reminderRepository.ts` | `resolveListIdByName` refuses duplicates |
+| `src/validation/schemas.ts` | See step 2 |
+| `src/server/promptAbstractions.ts` | `calendar_events` becomes `calendar_write` |
+| `src/cli.test.ts`, `src/e2e.test.ts`, `src/server/{handlers,reminderRecurrence,writeConfirmation,writeValidation}.test.ts`, `src/tools/{definitions,index,handlers,reminders_subtasks}.test.ts`, `src/utils/{subtaskUtils,reminderRepository}.test.ts` | New names and tests below |
+| `README.md`, `README.zh-CN.md`, `CLAUDE.md`, `GEMINI.md`, `docs/network-mode.md`, `docs/migration-to-event-cli.md`, `features/{calendar-catalog-reads,mcp-protocol-read-timeouts,structured-tool-results,write-confirmation}.feature` | New names; README gets the mapping and the warning about old rules |
 
-### Phase 1: registry with current behavior
+Do not rename `calendar_events` in `d1SyncClient.ts`,
+`httpCalendarRepository.ts` or their tests. There it is a sync entity name.
 
-1. Define:
+### Steps
+
+1. Entry type:
 
    ```typescript
+   type Effect = 'read' | 'write' | 'delete' | 'invite';
    interface ToolEntry {
-     definition: Tool & { annotations: Required<Pick<ToolAnnotations,
-       'readOnlyHint' | 'destructiveHint' | 'idempotentHint' | 'openWorldHint'>> };
+     definition: Tool;
+     effect: Effect;
+     hints: { destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean };
+     actions?: Record<string, ToolOperation>; // tools with an action field
+     operation?: ToolOperation;               // tools without one
+   }
+   interface ToolOperation {
+     schema: z.ZodTypeAny;
      handle: (args: Record<string, unknown>) => Promise<CallToolResult>;
    }
    ```
 
-2. A helper `byAction({ create, update })` returns a `handle` that selects by
-   `args.action` and returns the existing `Unknown <tool> action` error for
-   other values. Read tools, `calendar_delete` and `calendar_invite` take no
-   `action`.
-3. `handleToolCall` keeps `structuredClone(args)` before confirmation, then
-   confirms when `readOnlyHint` is false, then calls `handle`.
-
-### Phase 2: split
-
-1. `reminders_delete` takes `target` (`reminder`, `list` or `subtask`,
-   required), `id` (reminder ID for `reminder` and `subtask`), `subtaskId` and
-   `name` (list name for `list`). `DeleteReminderItemSchema` is a
-   `z.discriminatedUnion('target', …)` that requires exactly the fields for the
-   target. The handler dispatches to the three existing delete handlers.
-2. `calendar_write` keeps `targetCalendar` for both actions so the existing
-   error about moving events still appears.
-3. Update names everywhere the file table lists.
+   Exactly one of `actions` and `operation` is set. Only the three `*_write`
+   reminder tools and `calendar_write` have `actions`.
+2. Schemas: add `InviteCalendarAttendeesSchema` (`id`, required `attendees`).
+   Remove `ReadSubtasksSchema` and `ToggleSubtaskSchema`. In
+   `CreateCalendarEventSchema` and `UpdateCalendarEventSchema`, declare
+   `attendees` as `z.never` with the message `Use calendar_invite to add
+   attendees.`, following the existing `UnsupportedSection` pattern. Without
+   this, Zod would drop the field and the update would report success.
+3. `handleToolCall` validates with the operation's schema before the callback.
+   Handlers keep their own validation call. Parsing twice is cheap and keeps
+   them safe when called directly.
+4. The confirmation callback receives the cloned arguments, as today.
+5. The duplicate-list error reads: `More than one list is named '<name>'. Rename
+   one in the Reminders app first. Nothing was changed.`
+6. `calendar_write` keeps `targetCalendar` on update, so that the existing "move
+   it in Calendar.app" error still appears.
 
 ### Test plan
 
-- Registry: names are unique, every entry has all four annotation values, and
-  the annotation table above is asserted literally.
-- Each read tool runs without calling the confirmation callback. Each of the
-  seven other tools calls it once and does not run when it returns false.
-- `reminders_delete`: each target routes correctly; a missing field for the
-  target is a validation error; `target: 'list'` with only `id` fails.
-- `calendar_invite` rejects an empty list; `calendar_write` no longer accepts
-  invitations.
-- `JSON.stringify(TOOLS).length` is at most 15,804.
-- An MCP client over `InMemoryTransport` receives annotations from
-  `tools/list`.
+- The registry matches the proposed table literally, and names are unique.
+- An SDK client over `InMemoryTransport` receives the annotations.
+- The four read tools never call the callback. The other eight call it once and
+  do nothing when it returns false.
+- An unknown action and an invalid field both fail without calling the callback.
+- `calendar_write` create and update with `attendees` return an error that names
+  `calendar_invite`, and the repository is not called.
+- `calendar_invite` rejects an empty list.
+- Deleting or renaming a list whose name occurs twice changes nothing.
+- `calendar_invite` in network mode returns the existing unsupported error.
 
 ### Acceptance
 
-All checks pass, and an evaluation run labelled `split` has a total pass count
-at least equal to `baseline`.
+All checks in the [index](README.md) pass. An evaluation run labelled `split`
+shows no confirmed regression against `baseline`.

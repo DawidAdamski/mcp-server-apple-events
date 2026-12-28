@@ -140,5 +140,5 @@ instructions.
 ### Acceptance
 
 An unfiltered read of the 300-record fixture is at most 41,000 characters in
-`records`. The median result size for `list-filter` and `overdue` falls against
-`split`, and the total pass count does not.
+`records`. The median result size for `list-filter` and `overdue` falls, and an
+evaluation run labelled `bounded` shows no confirmed regression.

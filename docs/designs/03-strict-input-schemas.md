@@ -65,9 +65,9 @@ and the sibling action's schema.
 
 | Path | Change |
 | --- | --- |
-| `src/validation/schemas.ts` | Strict schemas, `getSchemaKeys`, new `validateInput` options; remove `UnsupportedSection` fields |
+| `src/validation/schemas.ts` | Strict schemas, `getSchemaKeys`, new `validateInput` options; remove `UnsupportedSection` fields and the `z.never` `attendees` fields from design 2; hints replace them |
 | `src/validation/fieldHints.ts` | New. Hint map per tool |
-| `src/tools/handlers/shared.ts` | `extractAndValidateArgs(args, schema, context?)` |
+| `src/tools/handlers/shared.ts` | `extractAndValidateArgs(args, schema, context?)`; `ToolOperation` in `src/tools/registry.ts` gains the same context |
 | `src/tools/handlers/*.ts` | Pass the context |
 | `src/tools/definitions.ts` | `additionalProperties: false` on every `inputSchema` and on `recurrence` |
 | `src/validation/schemas.test.ts`, `src/tools/definitions.test.ts`, `src/tools/handlers.test.ts` | Tests below |
@@ -77,8 +77,7 @@ and the sibling action's schema.
 1. Add `.strict()` to every exported tool schema, before `.superRefine`, and to
    `ReminderRecurrenceSchema`. Prompt argument schemas stay unchanged.
 2. `getSchemaKeys(schema)` unwraps `ZodEffects` through `innerType()` and
-   returns `Object.keys(shape)`. For a discriminated union it returns the union
-   of keys.
+   returns `Object.keys(shape)`.
 3. Context type:
 
    ```typescript
@@ -125,5 +124,5 @@ Initial map, rewritten by design 5 when names change:
 
 ### Acceptance
 
-No registered tool accepts an unknown field. Evaluation pass count is at least
-that of `split`.
+No registered tool accepts an unknown field. An evaluation run labelled `strict`
+shows no confirmed regression.

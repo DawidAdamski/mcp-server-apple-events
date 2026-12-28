@@ -39,8 +39,9 @@ descriptions exceed 400 characters.
 | `reminders_lists_read` | List the reminder lists. Use it to get exact list names before you create, move or filter reminders. |
 | `reminders_write` | Create a reminder, or update one by id. An update changes only the fields you send. A reminder with a due time stays silent unless alarms is set: use alarms [0] when the user wants a notification. To change the checklist of an existing reminder use reminders_subtasks_write. For something with a start and end time use calendar_write. |
 | `reminders_lists_write` | Create a reminder list, or rename one. |
-| `reminders_subtasks_write` | Add, edit, complete or reorder the checklist items of one reminder. Get reminder and subtask ids from reminders_read with an id. |
-| `reminders_delete` | Permanently delete a reminder, a list with all its reminders, or one subtask. To mark something as done use reminders_write with isCompleted instead. |
+| `reminders_subtasks_write` | Add, edit, complete, remove or reorder the checklist items of one reminder. Get reminder and subtask ids from reminders_read with an id. |
+| `reminders_delete` | Permanently delete one reminder by id. To mark it as done use reminders_write with isCompleted. To remove a checklist item use reminders_subtasks_write. |
+| `reminders_lists_delete` | Permanently delete a reminder list and all reminders in it. To delete one reminder use reminders_delete. |
 | `calendar_read` | Find calendar events in a date range, or read one by id with notes and attendees. Without dates it covers the next 14 days. Results are paged: check page.total. To compare times use startDateISO and endDateISO. For tasks use reminders_read. |
 | `calendar_calendars_read` | List calendars and whether each one accepts changes. Use it to get an exact calendar name before you create an event. With dates, returns only calendars that have events in the range, with counts. |
 | `calendar_write` | Create an event, or update one by id. An update changes only the fields you send, and can notify existing attendees. It cannot move an event to another calendar or change repeat rules. To invite people use calendar_invite. |
@@ -110,4 +111,5 @@ delete the part that breaks a rule.
 ### Acceptance
 
 Rule tests pass, `JSON.stringify(TOOLS)` without `outputSchema` is smaller than
-after design 5, and the evaluation pass count does not drop.
+after design 5 and at most 15,810 characters, the size before design 2. An
+evaluation run labelled `descriptions` shows no confirmed regression.
