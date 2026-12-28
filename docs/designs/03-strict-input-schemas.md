@@ -1,47 +1,65 @@
 # Design 3: Strict input schemas
 
+Depends on [design 2](02-tool-split-and-annotations.md). There, `handleToolCall`
+validates arguments with the schema of the registry operation before anything
+else runs.
+
 ## Feature specification
 
 ### Problem
 
-Zod objects strip unknown keys by default, and only `locationTrigger` uses
+Zod objects drop unknown keys by default, and only `locationTrigger` uses
 `.strict()`. A wrong field name is therefore ignored without an error:
 
 - A read with `targetList: "Praca"` instead of `filterList` returns reminders
   from every list.
-- An update with `subtasks` reports success and changes no subtasks.
+- An update with `subtasks` passes validation, and the field never reaches the
+  handler.
 - A recurrence object with `intervall: 2` repeats every period.
 
-The model sees success and reports it to the user. The code already works
-around this for `section` with explicit "never" fields.
+The code already works around this for `section` with explicit "never" fields.
 
 ### Goals
 
-- Every unknown field fails before any read or write.
-- The error names the field, the closest correct field and, when the field
-  belongs to the other action, that action.
+- Every unknown field fails before a question to the user and before any read
+  or write.
+- The error lists the allowed fields or names the action or tool that has the
+  field.
 - The published JSON Schema and the Zod schema accept the same fields.
 
 ### Non-goals
 
-- Renaming fields (design 5).
+- Renaming fields ([design 5](05-output-contract.md)).
 - Generating JSON Schema from Zod.
+- Suggesting a replacement for each wrong name. The list of allowed fields shows
+  it. Add a hint later only if evaluation logs show that the list is not enough.
 
 ### Behavior
 
-| Call | Error text |
+Each result starts with the existing prefix `Input validation failed: `. The
+table shows the rest in full.
+
+| Call | Text after the prefix |
 | --- | --- |
-| `reminders_read { targetList }` | `Unknown field "targetList". Use "filterList".` |
-| `reminders_write { action: "create", addTags }` | `"addTags" is only available for action "update".` |
-| `reminders_write { action: "update", subtasks }` | `Unknown field "subtasks" … Use the reminders_subtasks_write tool.` |
-| `reminders_read { foo }` | `Unknown field "foo". Allowed fields: id, filterList, …` |
-| `reminders_write { section }` | The existing EventKit sections message |
+| `reminders_lists_write { action: "create", name, foo }` | `Unknown field "foo". Allowed fields: name.` |
+| `reminders_write { action: "create", title, addTags }` | `"addTags" is only available for action "update".` |
+| `reminders_subtasks_write { action: "create", …, subtaskId }` | `"subtaskId" is only available for actions "update", "delete".` |
+| `reminders_write { action: "update", id, subtasks }` | `"subtasks" is only available for action "create". To change an existing checklist use reminders_subtasks_write.` |
+| `calendar_write { …, attendees }` | `Unknown field "attendees". Use calendar_invite.` |
+| `reminders_write { …, section }` | `Unknown field "section". EventKit does not expose Reminders sections. Use lists or tags instead.` |
+| `recurrence: { frequency, intervall }` | `recurrence: Unknown field "intervall". Allowed fields: frequency, interval, …` with every field listed |
+| `reminders_read { action: "delete" }` | `Unknown field "action". Allowed fields: …` with every field listed |
+| `reminders_lists_read { foo }` | `Unknown field "foo". This tool takes no fields.` |
+
+Several problems are joined with `; `, unknown fields first, in the order of
+the input.
 
 ### Architecture
 
-Schemas become strict. `validateInput` turns Zod's `unrecognized_keys` issue
-into the text above using an optional hint map. The router passes the hint map
-and the sibling action's schema.
+Schemas become strict. `handleToolCall` passes the registry entry's other
+actions to `validateInput`, which turns Zod's `unrecognized_keys` issue into the
+texts above. Handlers keep their own plain validation call. A routed call with
+an unknown field has already failed by then.
 
 ### Alternatives considered
 
@@ -49,78 +67,79 @@ and the sibling action's schema.
 | --- | --- |
 | Only set `additionalProperties: false` in JSON Schema | Clients may not validate. The server must. |
 | Accept common aliases silently | Two names for one field keep the ambiguity and grow the contract. |
-| Suggest names by edit distance | Real mistakes such as `targetList` for `filterList` are semantic. A short explicit map covers them. |
+| A replacement hint for each known wrong name | Design 5 renames most fields and would reverse the hints. |
 | Return a warning with the result | A filtered read would still return the wrong records. |
 
 ### Risks and mitigations
 
 | Risk | Mitigation |
 | --- | --- |
-| A client adds its own metadata fields to arguments | MCP metadata travels in `_meta` outside `arguments`. No exception is made. |
-| Hint map goes stale after renames | A test checks that every hint target exists in the schema or names a registered tool. |
+| A client adds its own metadata to arguments | MCP metadata travels in `_meta` outside `arguments`. No exception is made. |
+| `clearAlarms: false` on create fails, although it is accepted today | Accepted. The field has no meaning on create. |
 
 ## Implementation plan
 
 ### Files
 
-| Path | Change |
-| --- | --- |
-| `src/validation/schemas.ts` | Strict schemas, `getSchemaKeys`, new `validateInput` options; remove `UnsupportedSection` fields and the `z.never` `attendees` fields from design 2; hints replace them |
-| `src/validation/fieldHints.ts` | New. Hint map per tool |
-| `src/tools/handlers/shared.ts` | `extractAndValidateArgs(args, schema, context?)`; `ToolOperation` in `src/tools/registry.ts` gains the same context |
-| `src/tools/handlers/*.ts` | Pass the context |
-| `src/tools/definitions.ts` | `additionalProperties: false` on every `inputSchema` and on `recurrence` |
-| `src/validation/schemas.test.ts`, `src/tools/definitions.test.ts`, `src/tools/handlers.test.ts` | Tests below |
-
-### Phase 1: strictness
-
-1. Add `.strict()` to every exported tool schema, before `.superRefine`, and to
-   `ReminderRecurrenceSchema`. Prompt argument schemas stay unchanged.
-2. `getSchemaKeys(schema)` unwraps `ZodEffects` through `innerType()` and
-   returns `Object.keys(shape)`.
-3. Context type:
-
-   ```typescript
-   interface ValidationContext {
-     hints?: Record<string, string>; // field -> full sentence after the name
-     otherAction?: { name: string; schema: z.ZodTypeAny };
-   }
-   ```
-
-4. For each key in an `unrecognized_keys` issue at the top level, use the first
-   match: hint, other action, allowed-field list. For nested objects, always
-   use the allowed-field list with the path, for example
-   `recurrence: Unknown field "intervall". Allowed fields: …`.
-5. `action` is removed before validation, as today.
-
-### Phase 2: hints
-
-Initial map, rewritten by design 5 when names change:
-
-| Tool | Field | Hint |
+| Path | Change | Phase |
 | --- | --- | --- |
-| `reminders_read` | `targetList`, `list` | Use "filterList". |
-| `reminders_read` | `tags` | Use "filterTags". |
-| `reminders_read` | `priority` | Use "filterPriority". |
-| `reminders_write` | `filterList`, `list` | Use "targetList". |
-| `reminders_write` | `notes` | Use "note". |
-| `reminders_write` (update) | `subtasks` | Use the reminders_subtasks_write tool. |
-| `calendar_read` | `targetCalendar`, `calendar` | Use "filterCalendar". |
-| `calendar_write` | `filterCalendar`, `calendar` | Use "targetCalendar". |
-| `calendar_write` | `notes` | Use "note". |
-| `calendar_write` | `attendees` | Use the calendar_invite tool. |
-| both reminder tools | `section`, `filterSection`, `targetSection` | EventKit does not expose Reminders sections. Use lists or tags instead. |
+| `src/validation/unknownFields.ts` | New. `objectSchemaOf`, `schemaAtPath`, `describeUnknownField`, the three hints | 1 |
+| `src/validation/schemas.ts` | `validateInput(schema, input, otherActions?)`; strict schemas | 1 |
+| `src/tools/index.ts` | Pass the entry's other actions | 1 |
+| `src/tools/definitions.ts` | `additionalProperties: false` on every `inputSchema` and on `recurrence` | 1 |
+| `src/validation/unknownFields.test.ts` | New | 1 |
+| `src/validation/schemas.test.ts`, `src/tools/definitions.test.ts`, `src/tools/index.test.ts`, `src/tools/handlers.test.ts` | See Tests | 1 |
 
-### Test plan
+There is one phase. Strictness without the hints would lose the existing
+section and invitation messages.
 
-- One test per row in the behavior table and in the hint table.
-- For every registered tool, an unknown field returns `isError: true` and the
-  repository mock is not called.
-- Parity: for every tool, the keys of `inputSchema.properties` without `action`
-  equal the union of its Zod schemas' keys.
-- `recurrence` with an unknown key fails.
-- Existing valid-input tests stay green without edits, except those that
-  asserted silent stripping.
+### Steps
+
+1. `objectSchemaOf(schema)` unwraps `ZodEffects` with `innerType()`,
+   `ZodOptional` and `ZodNullable` with `unwrap()`, and `ZodDefault` with
+   `removeDefault()`, until it reaches a `ZodObject`. It returns `undefined`
+   for anything else.
+2. `schemaAtPath(root, path)` steps through `shape[segment]` and unwraps at each
+   step. Array indexes are not needed, as no array holds objects.
+3. For each key in an `unrecognized_keys` issue at the top level, use the first
+   match:
+   1. a hint, for `attendees` on `calendar_write`, and for `section`,
+      `filterSection` and `targetSection` everywhere;
+   2. every other action whose schema has the key, in registry order;
+   3. the allowed fields, from the schema's shape.
+
+   `subtasks` on `reminders_write` appends its sentence to case 2. Below the top
+   level, use case 3 with the path as prefix.
+4. `ValidationError.details` uses the unknown field's name as the key. An issue
+   with an empty path is shown without `: `.
+5. Add `.strict()` before `.superRefine` on every tool schema and on
+   `ReminderRecurrenceSchema`, including the empty schema of
+   `reminders_lists_read` from design 2. Prompt argument schemas do not change.
+6. Remove the fields that exist only to be rejected: the `UnsupportedSection`
+   fields, `attendees` on the two event schemas, and `addAlarms`,
+   `clearAlarms`, `clearLocationTrigger` and `clearRecurrence` on
+   `CreateReminderSchema` with their checks.
+7. `handleToolCall` removes `action` only for entries with `actions`. For other
+   tools it stays in and fails as an unknown field.
+
+### Tests
+
+- One test per row of the behavior table through `handleToolCall`, and one with
+  two unknown fields and a type error.
+- For every registry operation, an unknown field returns `isError: true`, and
+  neither the confirmation callback nor the handler is called.
+- Parity for every operation: Zod keys equal the JSON Schema `properties` that
+  belong to it. For a tool with actions, the union over actions plus `action`
+  equals `properties`. The same check covers `recurrence` and
+  `locationTrigger`.
+- `additionalProperties` is `false` on every `inputSchema`, `recurrence` and
+  `locationTrigger`.
+- Existing tests that expect silent dropping (`schemas.test.ts` lines 947, 1140,
+  1186, 1217, 1242, 1252, 1312, 1328 and `handlers.test.ts` line 1216 at commit
+  `649c401`): keep the assertions about valid fields and add one that expects
+  rejection.
+- The section tests (`schemas.test.ts` line 1021) and the "only supported on
+  update" tests (line 1052) move to `validateInput` and assert the new texts.
 
 ### Acceptance
 

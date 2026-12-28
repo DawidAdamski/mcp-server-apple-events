@@ -86,7 +86,7 @@ The `filter` prefix is no longer needed because read tools take only filters.
 | `src/utils/httpReminderRepository.ts`, `httpCalendarRepository.ts` | Same return types |
 | `src/types/repository.ts` | Return types of the four write methods |
 | `src/utils/dateFiltering.ts` | Priority filter compares names by range |
-| `src/validation/schemas.ts`, `src/validation/fieldHints.ts` | New names; hints map old to new names |
+| `src/validation/schemas.ts` | New names |
 | `src/tools/definitions.ts` | New names and `outputSchema` |
 | `src/tools/outputSchemas.ts` | New. Schemas |
 | `src/tools/projections.ts`, `src/tools/handlers/*.ts` | New names |
@@ -109,8 +109,8 @@ The `filter` prefix is no longer needed because read tools take only filters.
 ### Phase 2: rename inputs
 
 Rename in schemas, definitions, argument types and handlers. Repository method
-parameters keep their names. Hints from design 3 now map every old name to its
-new one, for example `note` to `Use "notes".`
+parameters keep their names. An old name fails as an unknown field, and the
+error lists the allowed fields (design 3).
 
 ### Phase 3: output schemas
 

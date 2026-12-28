@@ -102,8 +102,7 @@ delete the part that breaks a rule.
 
 1. Confirm what EventKit does to reminders when their list is deleted.
 2. Remove `clearAlarms` from schemas, definitions, types and handlers. The
-   handlers already pass an empty `alarms` array through as a clear. Hint for
-   the removed field: `Use "alarms": [].`
+   handlers already pass an empty `alarms` array through as a clear.
 3. Replace the texts.
 4. Add tests for rules 1 and 5 over every tool and field, and check that every
    tool name mentioned in a description is registered.
