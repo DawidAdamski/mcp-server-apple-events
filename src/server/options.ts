@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 
-export const CLI_HELP = `Usage: mcp-server-apple-events [options]
+export const CLI_HELP = `Usage: apple-events-mcp [options]
 
 Options:
   --require-write-confirmation  Require a fresh MCP form for every write (default: off).

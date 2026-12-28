@@ -1,16 +1,17 @@
 {
-  "name": "mcp-server-apple-events",
-  "version": "1.6.2",
+  "name": "apple-events-mcp",
+  "version": "2.0.0-alpha.0",
+  "private": true,
   "description": "MCP server that provides native integration with Apple Reminders and Calendar on macOS.",
   "author": "Frad Lee <https://frad.me>",
   "license": "MIT",
-  "homepage": "https://frad.me",
+  "homepage": "https://github.com/DawidAdamski/mcp-server-apple-events#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FradSer/mcp-server-apple-events.git"
+    "url": "git+https://github.com/DawidAdamski/mcp-server-apple-events.git"
   },
   "bugs": {
-    "url": "https://github.com/fradser/mcp-server-apple-events/issues"
+    "url": "https://github.com/DawidAdamski/mcp-server-apple-events/issues"
   },
   "keywords": [
     "mcp",
@@ -24,7 +25,7 @@
   "main": "dist/index.js",
   "module": "dist/index.js",
   "bin": {
-    "mcp-server-apple-events": "./dist/index.js"
+    "apple-events-mcp": "./dist/index.js"
   },
   "files": [
     "bin/event",
@@ -76,20 +77,11 @@
       "test-exclude>minimatch": "^11.0.8"
     },
     "onlyBuiltDependencies": [
-      ",",
-      "b",
-      "d",
-      "e",
-      "i",
-      "k",
-      "l",
-      "o",
-      "r",
-      "s",
-      "u",
-      "unrs-resolver",
-      "w"
+      "unrs-resolver"
     ]
   },
-  "packageManager": "pnpm@10.28.2+sha512.41872f037ad22f7348e3b1debbaf7e867cfd448f2726d9cf74c08f19507c31d2c8e7a11525b983febc2df640b5438dee6023ebb1f84ed43cc2d654d2bc326264"
+  "packageManager": "pnpm@10.28.2+sha512.41872f037ad22f7348e3b1debbaf7e867cfd448f2726d9cf74c08f19507c31d2c8e7a11525b983febc2df640b5438dee6023ebb1f84ed43cc2d654d2bc326264",
+  "contributors": [
+    "Dawid Adamski"
+  ]
 }

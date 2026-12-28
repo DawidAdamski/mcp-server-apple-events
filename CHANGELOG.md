@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Independent fork of FradSer/mcp-server-apple-events, renamed to `apple-events-mcp`. It is marked private and is not published to npm.
+
+### Fixed
+
+- Repair the pnpm `onlyBuiltDependencies` list, which held single characters.
+
 ### Added
 
 - Write reminder location alarms with `locationTrigger`. Remove them with `clearLocationTrigger` on update. Time alerts are controlled independently.

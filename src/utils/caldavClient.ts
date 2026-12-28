@@ -92,7 +92,7 @@ const buildHeaders = (
     authorization: `Basic ${Buffer.from(
       `${credentials.appleId}:${credentials.password}`,
     ).toString('base64')}`,
-    'user-agent': 'mcp-server-apple-events',
+    'user-agent': 'apple-events-mcp',
   });
   if (method === 'PROPFIND' || method === 'REPORT') {
     headers.set('depth', options.depth ?? '0');

@@ -1,4 +1,6 @@
-# Apple Events MCP Server ![Version 1.6.2](https://img.shields.io/badge/version-1.6.2-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+# Apple Events MCP Server ![Version 2.0.0-alpha.0](https://img.shields.io/badge/version-2.0.0--alpha.0-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+> 本仓库是 Frad LEE 的 [FradSer/mcp-server-apple-events](https://github.com/FradSer/mcp-server-apple-events) 的独立分支，遵循 MIT 许可证。本分支（`apple-events-mcp`）未发布到 npm，请克隆后在本地构建。
 
 [![X Follow](https://img.shields.io/twitter/follow/FradSer?style=social)](https://x.com/FradSer)
 
@@ -47,7 +49,7 @@ npm 发布包自带预构建的通用签名 `bin/event` 二进制，使用 `npx`
 ## 快速开始
 
 ```bash
-npx mcp-server-apple-events
+node dist/index.js
 ```
 
 ## 配置说明
@@ -62,8 +64,8 @@ Settings → MCP → Add new global MCP server：
 {
   "mcpServers": {
     "apple-reminders": {
-      "command": "npx",
-      "args": ["-y", "mcp-server-apple-events"]
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js"]
     }
   }
 }
@@ -75,7 +77,7 @@ Settings → Tools → "+"，然后：
 
 - 类型：`stdio`
 - ID：`apple-reminders`
-- 命令：`mcp-server-apple-events`
+- 命令：`node /absolute/path/to/mcp-server-apple-events/dist/index.js`
 - 参数：（留空）
 
 ### Claude Desktop
@@ -86,8 +88,8 @@ Settings → Tools → "+"，然后：
 {
   "mcpServers": {
     "apple-reminders": {
-      "command": "npx",
-      "args": ["-y", "mcp-server-apple-events"]
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js"]
     }
   }
 }
@@ -176,8 +178,8 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 ```json
 {
-  "command": "npx",
-  "args": ["-y", "mcp-server-apple-events", "--require-write-confirmation"]
+  "command": "node",
+  "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js", "--require-write-confirmation"]
 }
 ```
 
@@ -318,7 +320,7 @@ CLI 入口会向上最多十层目录查找 `package.json`，因此可从嵌套�
 请同时核对构建日志中的校验和。校验只能验证文件完整性，运行下载的代码前仍需审查拉取请求。
 
 ```bash
-tar -xzf mcp-server-apple-events.tgz package/bin/event
+tar -xzf apple-events-mcp.tgz package/bin/event
 shasum -a 256 -c SHA256SUMS
 lipo -verify_arch arm64 x86_64 package/bin/event
 codesign --verify --strict --all-architectures package/bin/event

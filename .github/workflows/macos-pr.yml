@@ -115,15 +115,15 @@ jobs:
           prefix="$RUNNER_TEMP/installed"
           mkdir "$out" "$prefix"
           npm pack --ignore-scripts --pack-destination "$out"
-          mv "$out"/mcp-server-apple-events-*.tgz "$out/mcp-server-apple-events.tgz"
+          mv "$out"/apple-events-mcp-*.tgz "$out/apple-events-mcp.tgz"
           npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund --no-save \
-            "$out/mcp-server-apple-events.tgz"
-          pkg="$prefix/node_modules/mcp-server-apple-events"
+            "$out/apple-events-mcp.tgz"
+          pkg="$prefix/node_modules/apple-events-mcp"
           cmp bin/event "$pkg/bin/event"
-          "$prefix/node_modules/.bin/mcp-server-apple-events" --help
+          "$prefix/node_modules/.bin/apple-events-mcp" --help
           NODE_ENV=production node scripts/check-installed-package.mjs "$pkg"
           {
-            echo "FradSer/mcp-server-apple-events $PR_HEAD"
+            echo "DawidAdamski/mcp-server-apple-events $PR_HEAD"
             echo "FradSer/event $EVENT_HEAD"
             echo "npm $(node -p "require('./package.json').version")"
             echo "event $(bin/event --version)"
@@ -131,9 +131,9 @@ jobs:
             lipo -archs bin/event
           } | tee "$out/SOURCES.txt"
           cd "$out"
-          tar -xzf mcp-server-apple-events.tgz package/bin/event
+          tar -xzf apple-events-mcp.tgz package/bin/event
           cmp package/bin/event "$pkg/bin/event"
-          shasum -a 256 mcp-server-apple-events.tgz package/bin/event SOURCES.txt | tee SHA256SUMS
+          shasum -a 256 apple-events-mcp.tgz package/bin/event SOURCES.txt | tee SHA256SUMS
           shasum -a 256 -c SHA256SUMS
 
       # Keep the npm tarball intact so bin/event retains its executable bit.
@@ -142,7 +142,7 @@ jobs:
         with:
           name: macos-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
           path: |
-            ${{ runner.temp }}/verified/mcp-server-apple-events.tgz
+            ${{ runner.temp }}/verified/apple-events-mcp.tgz
             ${{ runner.temp }}/verified/SOURCES.txt
             ${{ runner.temp }}/verified/SHA256SUMS
           if-no-files-found: error

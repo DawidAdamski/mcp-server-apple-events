@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Postinstall script for mcp-server-apple-events
+ * Postinstall script for apple-events-mcp
  *
  * When the package is installed via npm, the pre-built `event` binary is
  * included in the package and this script exits immediately. No Xcode required.
@@ -76,7 +76,7 @@ main()
     console.error('  3. Run: pnpm install && pnpm run build');
     console.error('\nOr use a local clone instead of npx:');
     console.error(
-      '  git clone --recurse-submodules https://github.com/fradser/mcp-server-apple-events.git',
+      '  git clone --recurse-submodules https://github.com/DawidAdamski/mcp-server-apple-events.git',
     );
     console.error('  cd mcp-server-apple-events && pnpm install && pnpm build');
     console.error(`${'='.repeat(70)}\n`);

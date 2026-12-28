@@ -6,7 +6,7 @@ Source lives in `src/`, segmented into clean architecture rings so dependencies 
 
 ## Build, Test, and Development Commands
 
-Run `pnpm install` to sync the locked dependency graph (and to build the vendored `event` CLI via the postinstall hook). Use `pnpm dev` for watch-mode TypeScript development without recompiling the Swift binary. Execute `pnpm test` to run the Jest suite through `ts-jest` and the `__mocks__/eventCli.ts` mock. Run `pnpm exec biome check` before commits to enforce formatting, linting, and import ordering, and rebuild the native helper with `pnpm build:event` whenever the `vendor/event` submodule pin moves.
+Run `pnpm install` to sync the locked dependency graph (and to build the vendored `event` CLI via the postinstall hook). Use `pnpm dev` for watch-mode TypeScript development without recompiling the Swift binary. Execute `pnpm test` to run the Jest suite through `@swc/jest` and the `__mocks__/eventCli.ts` mock. Run `pnpm exec biome check` before commits to enforce formatting, linting, and import ordering, and rebuild the native helper with `pnpm build:event` whenever the `vendor/event` submodule pin moves.
 
 ## Coding Style & Naming Conventions
 

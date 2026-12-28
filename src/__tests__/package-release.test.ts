@@ -11,6 +11,13 @@ describe('release package contents', () => {
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8'));
   const releaseWorkflow = readFileSync(releaseWorkflowPath, 'utf8');
 
+  it('cannot be published to npm from this fork', () => {
+    expect(packageJson.private).toBe(true);
+    expect(releaseWorkflow).toMatch(
+      /if: github\.repository == 'FradSer\/mcp-server-apple-events'/,
+    );
+  });
+
   it('ships the pre-built event binary and its source-build fallback', () => {
     expect(packageJson.files).toContain('bin/event');
     expect(packageJson.files).toContain('scripts/postinstall.mjs');
@@ -139,7 +146,7 @@ describe('release package contents', () => {
 
   it('uses npm trusted publishing requirements', () => {
     expect(packageJson.repository.url).toBe(
-      'git+https://github.com/FradSer/mcp-server-apple-events.git',
+      'git+https://github.com/DawidAdamski/mcp-server-apple-events.git',
     );
     expect(releaseWorkflow).toMatch(/id-token:\s*write/);
     expect(releaseWorkflow).toMatch(/node-version:\s*['"]24['"]/);

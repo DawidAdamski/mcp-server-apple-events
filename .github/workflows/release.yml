@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   release:
+    # This fork is private to its owner and never publishes to npm.
+    if: github.repository == 'FradSer/mcp-server-apple-events'
     # The vendored `event` source uses Swift 6.2 and the macOS 26 SDK needs
     # Swift 6.3+. Build on the current macOS image instead of downloading an
     # older prebuilt `event` release asset.

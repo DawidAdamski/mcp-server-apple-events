@@ -330,7 +330,7 @@ when the package was installed without devDependencies, on a non-macOS host,
 or before Xcode Command Line Tools were available).
 
 To build it manually, clone the repository and run a local build:
-   git clone --recurse-submodules https://github.com/fradser/mcp-server-apple-events.git
+   git clone --recurse-submodules https://github.com/DawidAdamski/mcp-server-apple-events.git
    cd mcp-server-apple-events
    pnpm install
    pnpm build

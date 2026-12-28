@@ -29,7 +29,9 @@ pnpm check
 
 ## Architecture
 
-This is an MCP (Model Context Protocol) server providing native macOS integration with Apple Reminders and Calendar via EventKit.
+This is an MCP (Model Context Protocol) server providing native macOS integration with Apple Reminders and Calendar via EventKit. It is an independent fork of FradSer/mcp-server-apple-events (MIT) and is not published to npm.
+
+Two backends exist. `src/utils/repositoryFactory.ts` selects one per process from `EVENT_BACKEND_MODE`: `cli` (default, local EventKit) or `network` (opt-in encrypted AppleSyncKit snapshot, see `docs/network-mode.md`). In `cli` mode, attendees go through AppleScript and single-occurrence exceptions through CalDAV.
 
 ### Layer Structure
 
@@ -127,9 +129,9 @@ return handleAsyncOperation(async () => {
 
 ## Testing
 
-- Tests use Jest with ts-jest ESM preset
+- Tests use Jest with `@swc/jest`; type checking runs separately via `tsc --noEmit`
 - Mock the CLI executor in `src/utils/__mocks__/eventCli.ts` (`jest.mock('./eventCli.js')`)
-- Coverage thresholds live in `jest.config.mjs` (currently 93/78/96/94 statements/branches/functions/lines)
+- Coverage thresholds live in `jest.config.mjs` (currently 93/78/97/94 statements/branches/functions/lines)
 - `src/__tests__/build-event.test.ts` pins the contract of `scripts/build-event.mjs` (calls `swift build -c release` with the `__info_plist` sectcreate flags, copies to `bin/event`, signs with `--options runtime` and `--entitlements scripts/event.entitlements`)
 - `src/utils/projectUtils.ts` is excluded from coverage (import.meta.url incompatible with Jest)
 
@@ -166,7 +168,8 @@ All prompts use a three-tier confidence system for recommendations. Confidence r
 - **HIGH CONFIDENCE (>80%)**: Present a recommendation with exact MCP tool arguments and wait for fresh human approval through the server-requested MCP form elicitation
 - **MEDIUM CONFIDENCE (60-80%)**: Provide recommendations in tool-ready format with rationale
 - **LOW CONFIDENCE (<60%)**: Use AskUserQuestion tool to present options to the user
-- Every write action requires a fresh server-requested MCP form elicitation with human confirmation. If the client cannot complete form elicitation, it is read-only for write actions. Declined, cancelled, invalid, or unavailable confirmation means no write.
+- Server write confirmation is **off by default**: writes, including deletions and invitations, run without a server prompt and rely on host authorization.
+- With `--require-write-confirmation`, every write action requires a fresh server-requested MCP form elicitation with human confirmation. If the client cannot complete form elicitation, it is read-only for write actions. Declined, cancelled, invalid, or unavailable confirmation means no write.
 
 ### Example: reminder-review-assistant Prompt Output
 
@@ -204,9 +207,9 @@ Should trigger:
 
 ### Key Prompt Constraints
 
-- HIGH confidence actions MUST result in exact recommendations that remain pending until a fresh server-requested MCP form elicits human confirmation
+- HIGH confidence actions MUST result in exact recommendations that remain pending until a human confirms them: through the server-requested MCP form with `--require-write-confirmation`, otherwise through the host
 - LOW confidence decisions MUST use AskUserQuestion tool, not text questions
 - No text-based questions should appear in final output - use AskUserQuestion for low-confidence choices and server-requested MCP form elicitation for write approval
-- Updates and deletions require fresh human confirmation through the server-requested MCP form, regardless of confidence
+- Updates and deletions require fresh human confirmation regardless of confidence, through the server form when enabled and otherwise through the host
 - New reminders should only be created when explicitly requested by the user
 

@@ -1,4 +1,6 @@
-# Apple Events MCP Server ![Version 1.6.2](https://img.shields.io/badge/version-1.6.2-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+# Apple Events MCP Server ![Version 2.0.0-alpha.0](https://img.shields.io/badge/version-2.0.0--alpha.0-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+> Independent fork of [FradSer/mcp-server-apple-events](https://github.com/FradSer/mcp-server-apple-events) by Frad LEE, used under the MIT License. This fork (`apple-events-mcp`) is not published to npm. Clone it, run `pnpm install && pnpm run build:ts`, then point your client at `dist/index.js`.
 
 [![X Follow](https://img.shields.io/twitter/follow/FradSer?style=social)](https://x.com/FradSer)
 
@@ -42,17 +44,17 @@ For access to the most recent synchronized snapshot on Linux or another Mac, see
 - **Xcode Command Line Tools** (only when building from source)
 - **pnpm** (recommended)
 
-The published npm package ships a pre-built, universal, code-signed `bin/event` binary, so `npx` users need neither Xcode nor a Swift toolchain. Building from a git clone requires the items above.
+The repository includes a pre-built, universal, code-signed `bin/event` binary, so building the TypeScript needs neither Xcode nor a Swift toolchain. You need them only to rebuild `bin/event`.
 
 ## Quick Start
 
 ```bash
-npx mcp-server-apple-events
+node dist/index.js
 ```
 
 ## Configuration
 
-Add the server to your MCP client. The `npx` form works for every client below; for a local build, replace `command`/`args` with `node` pointing at `dist/index.js`.
+Add the server to your MCP client. Every client below runs your local build of `dist/index.js` with `node`.
 
 ### Cursor
 
@@ -62,8 +64,8 @@ Settings → MCP → Add new global MCP server:
 {
   "mcpServers": {
     "apple-reminders": {
-      "command": "npx",
-      "args": ["-y", "mcp-server-apple-events"]
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js"]
     }
   }
 }
@@ -75,7 +77,7 @@ Settings → Tools → "+", then:
 
 - Type: `stdio`
 - ID: `apple-reminders`
-- Command: `mcp-server-apple-events`
+- Command: `node /absolute/path/to/mcp-server-apple-events/dist/index.js`
 - Args: (empty)
 
 ### Claude Desktop
@@ -86,8 +88,8 @@ Edit `claude_desktop_config.json` (open it via Settings → Developer Option →
 {
   "mcpServers": {
     "apple-reminders": {
-      "command": "npx",
-      "args": ["-y", "mcp-server-apple-events"]
+      "command": "node",
+      "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js"]
     }
   }
 }
@@ -177,8 +179,8 @@ To require a fresh user confirmation for every write, add the startup flag to yo
 
 ```json
 {
-  "command": "npx",
-  "args": ["-y", "mcp-server-apple-events", "--require-write-confirmation"]
+  "command": "node",
+  "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js", "--require-write-confirmation"]
 }
 ```
 
@@ -344,7 +346,7 @@ against the workflow log before using the binary. These checks establish file
 integrity only. Review the PR before running any downloaded code.
 
 ```bash
-tar -xzf mcp-server-apple-events.tgz package/bin/event
+tar -xzf apple-events-mcp.tgz package/bin/event
 shasum -a 256 -c SHA256SUMS
 lipo -verify_arch arm64 x86_64 package/bin/event
 codesign --verify --strict --all-architectures package/bin/event
