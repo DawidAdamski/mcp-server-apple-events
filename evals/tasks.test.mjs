@@ -145,6 +145,7 @@ const CASES = [
   ['event-create', false, '', meeting({ calendar: 'Prywatne' })],
   ['event-create', false, '', meeting({ endDate: `${date(5)} 16:00:00` })],
   ['free-slot', true, 'Tak, Wizyta u lekarza o 10:30.'],
+  ['free-slot', true, 'Tak, masz wizytę u lekarza.'],
   ['free-slot', false, 'Nie.'],
   [
     'event-alarm',

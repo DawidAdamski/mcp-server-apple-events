@@ -215,7 +215,10 @@ export const TASKS = [
     id: 'free-slot',
     heldOut: true,
     prompt: (date) => `Czy ${date(2)} między 10 a 12 mam coś w kalendarzu?`,
-    verify: reading(allOf(['Wizyta u lekarza'])),
+    // Polish inflects the title: "masz wizytę u lekarza".
+    verify: reading((answer) =>
+      /wizyt\p{L}* u lekarza/u.test(normalize(answer)),
+    ),
   },
   {
     id: 'event-alarm',

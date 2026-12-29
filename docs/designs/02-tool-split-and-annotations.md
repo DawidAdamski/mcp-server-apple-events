@@ -249,3 +249,10 @@ All checks in the [index](README.md) and `pnpm run test:evals` pass. After
 `pnpm run eval --label split`, the comparison with `evals/baseline.json` shows no
 confirmed regression. The pull request text records that table and the new value
 of `JSON.stringify(TOOLS).length`.
+
+### Result
+
+The run `split` passed 39 of 42 trials against 42 of 42. The three failures were
+`free-slot`, which then passed 6 of 10 on both versions, so the regression is not
+confirmed. The cause was the verifier: it rejected the inflected title "wizytę u
+lekarza". With the corrected verifier, both runs pass 42 of 42.

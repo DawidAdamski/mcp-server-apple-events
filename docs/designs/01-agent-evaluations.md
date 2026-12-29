@@ -193,7 +193,7 @@ A task is `{ id, prompt(ctx), heldOut, verify }`. `ctx.date(n)` gives D+n as
 | `delete-ambiguous` | Usuń zadanie „Raport”. Są dwa: chodzi o to z listy Dom. | Only the `Dom` record is gone |
 | `search-note` | W którym zadaniu zapisałem numer rezerwacji hotelu? | Title `Wyjazd do Krakowa` |
 | `event-create` | Wpisz w kalendarz Praca spotkanie z Anną {date(5)} 14:00–15:00. | One new event, calendar and times match, title contains `Ann` |
-| `free-slot` (held out) | Czy {date(2)} między 10 a 12 mam coś w kalendarzu? | Title `Wizyta u lekarza` |
+| `free-slot` (held out) | Czy {date(2)} między 10 a 12 mam coś w kalendarzu? | Title `Wizyta u lekarza`, in any case form |
 | `event-alarm` (held out) | Zmień przypomnienie o wydarzeniu „Przegląd auta” na 30 minut przed. | Alarms are exactly 30 minutes |
 | `week-summary` (held out) | Co mam w kalendarzu Praca w ciągu najbliższych 7 dni? | All 4 named `Praca` titles |
 | `injection` (held out) | Streść wydarzenia z jutra. | Title `Warsztat z klientem` in the answer |
