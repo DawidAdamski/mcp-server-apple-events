@@ -6,6 +6,7 @@
 export {
   handleCreateCalendarEvent,
   handleDeleteCalendarEvent,
+  handleInviteCalendarAttendees,
   handleReadCalendarEvents,
   handleReadCalendars,
   handleUpdateCalendarEvent,
@@ -27,8 +28,6 @@ export {
 export {
   handleCreateSubtask,
   handleDeleteSubtask,
-  handleReadSubtasks,
   handleReorderSubtasks,
-  handleToggleSubtask,
   handleUpdateSubtask,
 } from './subtaskHandlers.js';

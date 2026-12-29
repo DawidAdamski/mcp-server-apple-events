@@ -60,7 +60,7 @@ The table groups dropped fields by MCP tool and explains the workaround for
 each. All read-side data continues to round-trip through the JSON response,
 so values set inside Reminders.app or Calendar.app remain visible.
 
-### `reminders_tasks`
+### Reminders (`reminders_read`, `reminders_write`, `reminders_delete`)
 
 | Field | Action | Workaround |
 | --- | --- | --- |
@@ -96,13 +96,13 @@ existing due date. Use `clearRecurrence: true` on update to remove its rules.
 The returned `recurrenceRules` remain read-only output. The vendored CLI also
 accepts date-only `dueDate` values for all-day reminders.
 
-### `reminders_lists`
+### Reminder lists (`reminders_lists_read`, `reminders_lists_write`, `reminders_lists_delete`)
 
 | Field | Action | Workaround |
 | --- | --- | --- |
 | `color` | create / update | Set the list color from Reminders.app. |
 
-### `calendar_events`
+### Events (`calendar_read`, `calendar_write`, `calendar_delete`, `calendar_invite`)
 
 | Field | Action | Workaround |
 | --- | --- | --- |
@@ -112,16 +112,16 @@ accepts date-only `dueDate` values for all-day reminders.
 | `targetCalendar` | update | `event` cannot move an event between calendars. Delete and recreate in the target calendar. |
 | `filterAccount` | read | `event` does not surface EventKit account info. Filter by `filterCalendar` instead. |
 | `span` (on update) | update | Update always saves with `EKSpan.thisEvent`. `delete` still respects `span: 'this-event' | 'future-events'`. |
-| `attendees` | update | **Supported — bypasses the `event` CLI.** See below. |
+| `attendees` | invite | **Supported — bypasses the `event` CLI.** See below. |
 | `occurrenceDate` | delete | **Supported — bypasses the `event` CLI.** See below. |
 
 #### Two writes that bypass the `event` CLI
 
-`attendees` and `occurrenceDate` are the only `calendar_events` writes that do
+`attendees` and `occurrenceDate` are the only calendar writes that do
 not go through `bin/event`. Neither is a gap in the CLI that an upstream flag
 could close — EventKit itself cannot express either one.
 
-**`attendees` (update)** — invites addresses to an existing event.
+**`attendees` (`calendar_invite`)** — invites addresses to an existing event.
 `EKCalendarItem.attendees` is `readonly` in the macOS SDK, and there is no
 attendee-mutation or invitation API anywhere in EventKit; Apple models
 invitation delivery as the calendar server's job, which is why the framework
@@ -156,7 +156,7 @@ external identifier has no CalDAV resource to locate.
 Both are documented for end users in
 [README.md](../README.md#available-mcp-tools).
 
-### `calendar_calendars`
+### `calendar_calendars_read`
 
 `event calendar calendars` reports every calendar for the `.event` entity from
 the EventKit catalog, so a calendar that holds no event in a read window still

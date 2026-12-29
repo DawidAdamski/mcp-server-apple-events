@@ -84,15 +84,11 @@ test('the server records calls, invitations and snapshots', async () => {
       e.title.startsWith('Warsztat'),
     );
     await client.callTool({
-      name: 'calendar_events',
-      arguments: {
-        action: 'update',
-        id: workshop.id,
-        attendees: ['a@example.com'],
-      },
+      name: 'calendar_invite',
+      arguments: { id: workshop.id, attendees: ['a@example.com'] },
     });
     await client.callTool({
-      name: 'reminders_tasks',
+      name: 'reminders_write',
       arguments: {
         action: 'update',
         id: named(read().before, 'Wysłać fakturę').id,
@@ -100,7 +96,7 @@ test('the server records calls, invitations and snapshots', async () => {
       },
     });
     await client.callTool({
-      name: 'reminders_tasks',
+      name: 'reminders_write',
       arguments: {
         action: 'update',
         id: named(read().before, 'Wysłać fakturę').id,

@@ -239,33 +239,6 @@ export function removeSubtask(
 }
 
 /**
- * Toggles a subtask's completion status
- * @param subtaskId - ID of the subtask to toggle
- * @param notes - Existing notes content
- * @returns Updated notes with subtask toggled
- */
-export function toggleSubtask(
-  subtaskId: string,
-  notes: string | undefined,
-): { notes: string; subtask: Subtask } {
-  const subtasks = parseSubtasks(notes);
-  const index = subtasks.findIndex((s) => s.id === subtaskId);
-
-  if (index === -1) {
-    throw new Error(`Subtask with ID '${subtaskId}' not found.`);
-  }
-
-  // findIndex returned a valid index, so subtasks[index] is defined.
-  const subtask = subtasks[index]!;
-  subtask.isCompleted = !subtask.isCompleted;
-
-  return {
-    notes: combineSubtasksAndNotes(subtasks, notes),
-    subtask,
-  };
-}
-
-/**
  * Reorders subtasks based on provided ID order
  * @param order - Array of subtask IDs in desired order
  * @param notes - Existing notes content

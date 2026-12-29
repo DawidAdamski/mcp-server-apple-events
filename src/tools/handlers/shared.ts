@@ -5,13 +5,7 @@
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodSchema } from 'zod/v3';
-import type {
-  CalendarsToolArgs,
-  CalendarToolArgs,
-  ListsToolArgs,
-  RemindersToolArgs,
-  SubtasksToolArgs,
-} from '../../types/index.js';
+import type { ToolArguments } from '../../types/index.js';
 import { validateInput } from '../../validation/schemas.js';
 
 /**
@@ -57,13 +51,7 @@ export const createStructuredToolResult = <T>(
  * Extracts and validates arguments by removing action and validating the rest
  */
 export const extractAndValidateArgs = <T>(
-  args:
-    | RemindersToolArgs
-    | ListsToolArgs
-    | SubtasksToolArgs
-    | CalendarToolArgs
-    | CalendarsToolArgs
-    | undefined,
+  args: ToolArguments | undefined,
   schema: ZodSchema<T>,
 ): T => {
   const { action: _, ...rest } = args ?? {};

@@ -1016,6 +1016,23 @@ describe('ReminderRepository (event CLI backend)', () => {
   });
 
   describe('updateReminderList', () => {
+    it('changes nothing when two lists share the name', async () => {
+      mockJson.mockResolvedValue([
+        { id: 'a', title: 'Work' },
+        { id: 'b', title: 'Work' },
+      ]);
+      const text = "More than one list is named 'Work'";
+      await expect(
+        reminderRepository.deleteReminderList('Work'),
+      ).rejects.toThrow(text);
+      await expect(
+        reminderRepository.updateReminderList('Work', 'New'),
+      ).rejects.toThrow(text);
+      for (const [args] of mockJson.mock.calls)
+        expect(args).toEqual(['reminders', 'lists', 'list', '--json']);
+      expect(mockPlain).not.toHaveBeenCalled();
+    });
+
     it('resolves name→id then issues `lists update --id <id> --name <newName>`', async () => {
       const lists: ListJSON[] = [
         { id: 'list-1', title: 'Old Name' },

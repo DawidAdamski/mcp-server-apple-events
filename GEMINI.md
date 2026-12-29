@@ -38,11 +38,10 @@ The project follows a 4-layer Clean Architecture:
 ## Available Tools
 The server exposes 5 main tools:
 
-1.  **`reminders_tasks`**: CRUD operations for individual reminders (create, read, update, delete). Supports filtering by list, due date, etc.
-2.  **`reminders_lists`**: Manage reminder lists (create, read, update, delete).
-3.  **`calendar_events`**: CRUD operations for calendar events. Supports time blocking and scheduling.
-4.  **`calendar_calendars`**: Read-only access to available calendars.
-5.  **`reminders_subtasks`**: Manages subtasks/checklists within reminders (create, read, update, delete, toggle, reorder).
+1.  **`reminders_read`**, **`reminders_lists_read`**, **`calendar_read`**, **`calendar_calendars_read`**: Read only. The host can allow them without a question.
+2.  **`reminders_write`**, **`reminders_lists_write`**, **`reminders_subtasks_write`**, **`calendar_write`**: Create and change. An `action` field selects the operation.
+3.  **`reminders_delete`**, **`reminders_lists_delete`**, **`calendar_delete`**: Delete permanently.
+4.  **`calendar_invite`**: Send invitations to an existing event.
 
 ## Permission Handling
 The vendored `event` CLI requests EventKit permissions via the native async APIs (`requestFullAccessToReminders` / `requestFullAccessToEvents`). When access is denied / restricted / write-only it emits `Error: Permission denied: …` on stderr; `src/utils/eventCli.ts` maps that into a domain-typed `CliPermissionError` (`reminders` or `calendars`). `eventCli.ts` launches the validated `bin/event` directly and preserves macOS attribution to the calling application. Do not reintroduce responsibility-disclaim helpers: a public self-responsible CLI lets unrelated local processes reuse its prior EventKit grant. Each host must support EventKit permission requests, including the required usage descriptions; hosts that cannot request access fail without bypassing TCC.

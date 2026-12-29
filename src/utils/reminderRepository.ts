@@ -446,7 +446,12 @@ class ReminderRepository implements IReminderRepository {
       'list',
       '--json',
     ]);
-    const match = lists.find((list) => list.title === name);
+    const [match, ...others] = lists.filter((list) => list.title === name);
+    if (others.length > 0) {
+      throw new CliUserError(
+        `More than one list is named '${name}'. Rename one in the Reminders app first. Nothing was changed.`,
+      );
+    }
     if (!match) {
       throw new CliUserError(`List '${name}' not found.`);
     }

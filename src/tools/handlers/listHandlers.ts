@@ -4,12 +4,13 @@
  */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { ListsToolArgs } from '../../types/index.js';
+import type { ToolArguments } from '../../types/index.js';
 import { handleAsyncOperation } from '../../utils/errorHandling.js';
 import { getRepositories } from '../../utils/repositoryFactory.js';
 import {
   CreateReminderListSchema,
   DeleteReminderListSchema,
+  ReadReminderListsSchema,
   UpdateReminderListSchema,
 } from '../../validation/schemas.js';
 import {
@@ -17,15 +18,18 @@ import {
   extractAndValidateArgs,
 } from './shared.js';
 
-export const handleReadReminderLists = async (): Promise<CallToolResult> => {
+export const handleReadReminderLists = async (
+  args?: ToolArguments,
+): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
+    extractAndValidateArgs(args, ReadReminderListsSchema);
     const lists = await getRepositories().reminder.findAllLists();
     return createStructuredToolResult('Read reminder lists.', lists);
   }, 'read reminder lists');
 };
 
 export const handleCreateReminderList = async (
-  args: ListsToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(
@@ -40,7 +44,7 @@ export const handleCreateReminderList = async (
 };
 
 export const handleUpdateReminderList = async (
-  args: ListsToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(
@@ -56,7 +60,7 @@ export const handleUpdateReminderList = async (
 };
 
 export const handleDeleteReminderList = async (
-  args: ListsToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(

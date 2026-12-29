@@ -16,7 +16,6 @@ import {
   reorderSubtasks,
   serializeSubtasks,
   stripSubtasks,
-  toggleSubtask,
   updateSubtask,
 } from './subtaskUtils.js';
 
@@ -450,34 +449,6 @@ Invalid line
 
       expect(result).not.toContain('---SUBTASKS---');
       expect(result).toBe('Notes');
-    });
-  });
-
-  describe('toggleSubtask', () => {
-    const existingNotes =
-      '---SUBTASKS---\n[ ] {abc12345} Incomplete task\n---END SUBTASKS---';
-
-    it('should toggle incomplete to complete', () => {
-      const result = toggleSubtask('abc12345', existingNotes);
-
-      expect(result.subtask.isCompleted).toBe(true);
-      expect(result.notes).toContain('[x] {abc12345}');
-    });
-
-    const completedNotes =
-      '---SUBTASKS---\n[x] {abc12345} Completed task\n---END SUBTASKS---';
-
-    it('should toggle complete to incomplete', () => {
-      const result = toggleSubtask('abc12345', completedNotes);
-
-      expect(result.subtask.isCompleted).toBe(false);
-      expect(result.notes).toContain('[ ] {abc12345}');
-    });
-
-    it('should throw error if subtask not found', () => {
-      expect(() => toggleSubtask('nonexistent', existingNotes)).toThrow(
-        "Subtask with ID 'nonexistent' not found.",
-      );
     });
   });
 

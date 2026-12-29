@@ -8,21 +8,21 @@ Feature: User authorization for Calendar and Reminders writes
     Then the tool returns an error without invoking the write handler
 
     Examples:
-      | tool               | action  |
-      | reminders_tasks    | create  |
-      | reminders_tasks    | update  |
-      | reminders_tasks    | delete  |
-      | reminders_lists    | create  |
-      | reminders_lists    | update  |
-      | reminders_lists    | delete  |
-      | calendar_events    | create  |
-      | calendar_events    | update  |
-      | calendar_events    | delete  |
-      | reminders_subtasks | create  |
-      | reminders_subtasks | update  |
-      | reminders_subtasks | delete  |
-      | reminders_subtasks | toggle  |
-      | reminders_subtasks | reorder |
+      | tool                     | action  |
+      | reminders_write          | create  |
+      | reminders_write          | update  |
+      | reminders_lists_write    | create  |
+      | reminders_lists_write    | update  |
+      | reminders_subtasks_write | create  |
+      | reminders_subtasks_write | update  |
+      | reminders_subtasks_write | delete  |
+      | reminders_subtasks_write | reorder |
+      | calendar_write           | create  |
+      | calendar_write           | update  |
+      | reminders_delete         |         |
+      | reminders_lists_delete   |         |
+      | calendar_delete          |         |
+      | calendar_invite          |         |
 
   Scenario: Confirmation is bound to one operation
     Given the client supports form elicitation

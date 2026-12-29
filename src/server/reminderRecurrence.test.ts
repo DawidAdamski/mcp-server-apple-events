@@ -36,7 +36,7 @@ describe('reminder recurrence through MCP', () => {
       await server.connect(b);
       await client.connect(a);
       const created = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: {
           action: 'create',
           title: 'Repeat',
@@ -69,7 +69,7 @@ describe('reminder recurrence through MCP', () => {
       };
       execute.mockResolvedValueOnce({ ...fixture, recurrenceRules: [monthly] });
       const updated = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: {
           action: 'update',
           id: 'r1',
@@ -96,7 +96,7 @@ describe('reminder recurrence through MCP', () => {
       );
       execute.mockResolvedValueOnce({ ...fixture, recurrenceRules: [] });
       const cleared = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: { action: 'update', id: 'r1', clearRecurrence: true },
       });
       expect(cleared.isError).toBeFalsy();
@@ -116,7 +116,7 @@ describe('reminder recurrence through MCP', () => {
         new CliUserError('A repeat rule needs a due date; set --due as well.'),
       );
       const missingDue = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: {
           action: 'update',
           id: 'r1',

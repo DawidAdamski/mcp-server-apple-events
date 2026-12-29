@@ -10,6 +10,7 @@ import {
   handleDeleteCalendarEvent,
   handleDeleteReminder,
   handleDeleteReminderList,
+  handleInviteCalendarAttendees,
   handleReadCalendarEvents,
   handleReadCalendars,
   handleReadReminderLists,
@@ -1000,8 +1001,7 @@ describe('Tool Handlers', () => {
         updated: 1,
       });
 
-      const result = await handleUpdateCalendarEvent({
-        action: 'update',
+      const result = await handleInviteCalendarAttendees({
         id: invitedEvent.id,
         attendees: ['person@example.com'],
       });
@@ -1019,20 +1019,23 @@ describe('Tool Handlers', () => {
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
 
-    it('keeps attendee invitations separate from EventKit field updates', async () => {
-      const result = await handleUpdateCalendarEvent({
-        action: 'update',
-        id: 'event-456',
+    it.each([
+      [handleUpdateCalendarEvent, { id: 'event-456', alarms: [15] }],
+      [
+        handleCreateCalendarEvent,
+        { title: 'New', startDate: '2025-11-04', endDate: '2025-11-04' },
+      ],
+    ])('points attendees on a write to calendar_invite', async (handler, args) => {
+      const result = await handler({
+        ...args,
         attendees: ['person@example.com'],
-        alarms: [15],
       });
 
       expect(result.isError).toBe(true);
-      expect(getTextContent(result.content)).toContain(
-        'Update attendees on their own',
-      );
+      expect(getTextContent(result.content)).toContain('Use calendar_invite');
       expect(mockCalendarRepository.addAttendees).not.toHaveBeenCalled();
       expect(mockCalendarRepository.updateEvent).not.toHaveBeenCalled();
+      expect(mockCalendarRepository.createEvent).not.toHaveBeenCalled();
     });
   });
 

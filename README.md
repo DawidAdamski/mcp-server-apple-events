@@ -21,6 +21,7 @@ For access to the most recent synchronized snapshot on Linux or another Mac, see
 - [macOS Permissions](#macos-permissions)
 - [Usage Examples](#usage-examples)
 - [Write confirmation and untrusted data](#write-confirmation-and-untrusted-data)
+- [Upgrading from 1.x](#upgrading-from-1x)
 - [Available MCP Tools](#available-mcp-tools)
 - [Structured Prompt Library](#structured-prompt-library)
 - [Development](#development)
@@ -173,7 +174,7 @@ Alarm writes and list moves require a compatible bundled CLI. For a source check
 
 ## Write confirmation and untrusted data
 
-**Server write confirmation is off by default.** Clients without MCP form elicitation can write. Create, update, delete, subtask toggle/reorder, attendee invitations, and changes to linked events execute without a server confirmation form. Deletions can remove items and invitations/calendar changes can notify other people. This changes the v1.6.0 default and removes its per-write confirmation barrier against prompt injection. Host user authorization policies and macOS account permissions still apply.
+**Server write confirmation is off by default.** Clients without MCP form elicitation can write. Create, update, delete, subtask edits, attendee invitations, and changes to linked events execute without a server confirmation form. Deletions can remove items and invitations/calendar changes can notify other people. This changes the v1.6.0 default and removes its per-write confirmation barrier against prompt injection. Host user authorization policies and macOS account permissions still apply.
 
 To require a fresh user confirmation for every write, add the startup flag to your MCP server arguments:
 
@@ -192,19 +193,52 @@ Tool results return JSON records in `structuredContent`, with a JSON text mirror
 
 When server confirmation is enabled, the server trusts the client to display the form to the human and return their decision. A client that automatically approves forms defeats this boundary. JSON encoding and provenance do not by themselves prevent an LLM from following injected text. macOS account permissions remain necessary and are separate from per-operation user confirmation.
 
+## Upgrading from 1.x
+
+Version 2 replaces the five tools with twelve, so that you can allow reading and
+still be asked before a deletion. There are no aliases for the old names.
+
+| 2.x tool | Replaces |
+| --- | --- |
+| `reminders_read` | `reminders_tasks` read, `reminders_subtasks` read (use `id`) |
+| `reminders_lists_read` | `reminders_lists` read |
+| `reminders_write` | `reminders_tasks` create, update |
+| `reminders_lists_write` | `reminders_lists` create, update |
+| `reminders_subtasks_write` | `reminders_subtasks` create, update, delete, reorder. For toggle, use update with `completed` |
+| `reminders_delete` | `reminders_tasks` delete |
+| `reminders_lists_delete` | `reminders_lists` delete |
+| `calendar_read` | `calendar_events` read |
+| `calendar_calendars_read` | `calendar_calendars` read |
+| `calendar_write` | `calendar_events` create, update |
+| `calendar_delete` | `calendar_events` delete |
+| `calendar_invite` | `calendar_events` update with `attendees` |
+
+> **Warning:** Permission rules in your MCP client refer to tool names. Before
+> you upgrade, move every "deny" or "ask" rule to the new names. Old rules no
+> longer match and stop protecting you without a message.
+
 ## Available MCP Tools
 
-Service-scoped tools mirror Apple Reminders and Calendar domains. All take an `action` field plus action-specific parameters (the MCP client introspects the full Zod schema; only actions are listed here). Date fields accept `YYYY-MM-DD`, `YYYY-MM-DD HH:mm:ss` (local time), or ISO 8601 with timezone.
+Service-scoped tools mirror Apple Reminders and Calendar domains. Tools with more than one operation take an `action` field (the MCP client introspects the full Zod schema; only actions are listed here). Date fields accept `YYYY-MM-DD`, `YYYY-MM-DD HH:mm:ss` (local time), or ISO 8601 with timezone.
 
 | Tool | Actions | Notes |
 | --- | --- | --- |
-| `reminders_tasks` | `read`, `create`, `update`, `delete` | Priority, tags, subtasks, time and location alarms, list moves, repeat rules (`recurrence` / `clearRecurrence`). `startDate` is set via `update`, not `create`; on `read` it scopes the due-date window alongside `endDate`. |
-| `reminders_subtasks` | `read`, `create`, `update`, `delete`, `toggle`, `reorder` | Stored in the notes field (human-readable in Reminders.app). |
-| `reminders_lists` | `read`, `create`, `update`, `delete` | Rename via `name` → `newName`. |
-| `calendar_events` | `read`, `create`, `update`, `delete` | On reads, `startDate` and `endDate` are wall-clock values in the event's `timeZone`; timed events also include `startDateISO` and `endDateISO` as unambiguous UTC timestamps when available. Use the ISO fields to schedule or compare events. All-day events do not include them. All-day is inferred from date format. Cross-calendar moves remain unsupported. `span` scopes recurring deletes. `attendees` (update) invites addresses; `occurrenceDate` (delete) excepts one occurrence of a series — both need extra setup, see [Attendees and single occurrences](#attendees-and-single-occurrences). |
-| `calendar_calendars` | `read` | Without a date range, every calendar EventKit reports, with its `source` and write permission. With `startDate`/`endDate`, calendars holding ≥1 event in the window, annotated with an event count. |
+| `reminders_read` | — | One reminder by `id`, with subtasks and alarms, or a filtered list. `startDate` and `endDate` scope the due-date window. |
+| `reminders_write` | `create`, `update` | Priority, tags, subtasks, time and location alarms, list moves, repeat rules (`recurrence` / `clearRecurrence`). `startDate` is set via `update`, not `create`; on `read` it scopes the due-date window alongside `endDate`. |
+| `reminders_delete` | — | By `id`. |
+| `reminders_subtasks_write` | `create`, `update`, `delete`, `reorder` | Stored in the notes field (human-readable in Reminders.app). |
+| `reminders_lists_read` | — | All lists. |
+| `reminders_lists_write` | `create`, `update` | Rename via `name` → `newName`. |
+| `reminders_lists_delete` | — | By `name`, with all its reminders. |
+| `calendar_read` | — | On reads, `startDate` and `endDate` are wall-clock values in the event's `timeZone`; timed events also include `startDateISO` and `endDateISO` as unambiguous UTC timestamps when available. Use the ISO fields to schedule or compare events. All-day events do not include them. All-day is inferred from date format. Cross-calendar moves remain unsupported. `span` scopes recurring deletes. `attendees` (update) invites addresses; `occurrenceDate` (delete) excepts one occurrence of a series — both need extra setup, see [Attendees and single occurrences](#attendees-and-single-occurrences). |
+| `calendar_write` | `create`, `update` | Create an event, or update one by `id`. |
+| `calendar_delete` | — | `span` or `occurrenceDate` scopes a repeating event. |
+| `calendar_invite` | — | Invites `attendees` to an existing event. |
+| `calendar_calendars_read` | — | Without a date range, every calendar EventKit reports, with its `source` and write permission. With `startDate`/`endDate`, calendars holding ≥1 event in the window, annotated with an event count. |
 
 Example calls:
+
+`reminders_write`:
 
 ```json
 {
@@ -219,49 +253,65 @@ Example calls:
 }
 ```
 
-```json
-{ "action": "read", "filterList": "Work", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
-```
+`reminders_read`:
 
 ```json
-{ "action": "read", "startDate": "2026-08-01", "endDate": "2026-08-31" }
+{ "filterList": "Work", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
 ```
+
+`calendar_read`:
+
+```json
+{ "startDate": "2026-08-01", "endDate": "2026-08-31" }
+```
+
+`reminders_write`:
 
 ```json
 { "action": "update", "id": "reminder-123", "completed": false, "addTags": ["followup"] }
 ```
 
+`reminders_subtasks_write`:
+
 ```json
-{ "action": "toggle", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4" }
+{ "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "completed": true }
 ```
+
+`reminders_lists_write`:
 
 ```json
 { "action": "create", "name": "Project Alpha" }
 ```
 
+`calendar_write`:
+
 ```json
 { "action": "create", "title": "Team standup", "startDate": "2026-05-04 09:00:00", "endDate": "2026-05-04 09:30:00", "targetCalendar": "Work" }
 ```
 
-```json
-{ "action": "update", "id": "event-123", "attendees": ["alex@example.com", "sam@example.com"] }
-```
+`calendar_invite`:
 
 ```json
-{ "action": "delete", "id": "event-123", "occurrenceDate": "2026-09-21T09:00:00" }
+{ "id": "event-123", "attendees": ["alex@example.com", "sam@example.com"] }
+```
+
+`calendar_delete`:
+
+```json
+{ "id": "event-123", "occurrenceDate": "2026-09-21T09:00:00" }
 ```
 
 ### Attendees and single occurrences
 
-These two `calendar_events` parameters are the only writes that do not go through the `event` CLI, because EventKit cannot express either one. Each needs setup the rest of the server does not.
+These two parameters are the only writes that do not go through the `event` CLI, because EventKit cannot express either one. Each needs setup the rest of the server does not.
 
-**`attendees` (update)** — invites email addresses to an existing event. `EKCalendarItem.attendees` is read-only in the macOS SDK and EventKit has no invitation API, so the write goes through Calendar.app's scripting interface; adding the attendee locally is what makes iCloud send the invitation.
+**`attendees` (`calendar_invite`)** — invites email addresses to an existing event. `EKCalendarItem.attendees` is read-only in the macOS SDK and EventKit has no invitation API, so the write goes through Calendar.app's scripting interface; adding the attendee locally is what makes iCloud send the invitation.
 
 - Requires an **Automation** grant: the first call prompts, and the entry appears under `System Settings > Privacy & Security > Automation`. Needs a GUI session, so it does not work headless.
 - Attendees must be updated **alone**. They travel through Calendar.app while every other field travels through EventKit, and the two share no concurrency token — a combined update has no safe ordering, so it is refused. Issue two calls.
 - Two events sharing a title and a start date are **refused, not guessed between**. Calendar.app can only be queried by title and date, and writing to the wrong one would send a real invitation for it.
 
-**`occurrenceDate` (delete)** — excepts one occurrence of a recurring series. Every occurrence shares one EventKit identifier, so `span: "this-event"` can only ever except the series start; aimed at a later occurrence it writes nothing and still reports success. Supplying `occurrenceDate` routes the delete over CalDAV, which can address the instance directly.
+**`occurrenceDate` (`calendar_delete`)** — excepts one occurrence of a recurring series. Every occurrence shares one EventKit identifier, so `span: "this-event"` can only ever except the series start; aimed at a later occurrence it writes nothing and still reports success. Supplying `occurrenceDate` routes the delete over CalDAV, which can address the instance directly.
 
 - Requires iCloud credentials. Set `ICLOUD_APPLE_ID` and `ICLOUD_APP_PASSWORD`, or set `ICLOUD_APPLE_ID` and store the password in the Keychain:
 

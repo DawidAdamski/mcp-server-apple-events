@@ -197,11 +197,18 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 | 工具 | 操作 | 说明 |
 | --- | --- | --- |
-| `reminders_tasks` | `read`、`create`、`update`、`delete` | 优先级、标签、子任务、闹钟、跨列表移动。`startDate` 通过 `update` 设置，`create` 不可用。 |
-| `reminders_subtasks` | `read`、`create`、`update`、`delete`、`toggle`、`reorder` | 存储在备注字段中（Reminders.app 中人类可读）。 |
-| `reminders_lists` | `read`、`create`、`update`、`delete` | 通过 `name` → `newName` 重命名。 |
-| `calendar_events` | `read`、`create`、`update`、`delete` | 读取时，`startDate` 和 `endDate` 是事件 `timeZone` 中的墙上时间；定时事件还会在时区可唯一解析时提供 UTC 时间戳 `startDateISO` 和 `endDateISO`。安排或比较事件时请使用 ISO 字段。全天事件不提供这两个字段。All-day 由日期格式推断。不支持跨日历搬移。`span` 限定循环事件删除范围。`attendees`（update）邀请与会者；`occurrenceDate`（delete）排除循环序列中的单次实例——两者都需要额外配置，见[与会者与单次实例](#与会者与单次实例)。 |
-| `calendar_calendars` | `read` | 不传日期范围时返回 EventKit 报告的全部日历，并附上 `source` 与是否可写。传 `startDate`/`endDate` 时只返回该范围内有事件的日历，并附事件数。 |
+| `reminders_read` | — | 按 `id` 读取单个提醒（含子任务和闹钟），或按条件筛选。 |
+| `reminders_write` | `create`, `update` | 优先级、标签、子任务、闹钟、跨列表移动。`startDate` 通过 `update` 设置，`create` 不可用。 |
+| `reminders_delete` | — | 按 `id` 删除。 |
+| `reminders_subtasks_write` | `create`, `update`, `delete`, `reorder` | 存储在备注字段中（Reminders.app 中人类可读）。 |
+| `reminders_lists_read` | — | 所有列表。 |
+| `reminders_lists_write` | `create`, `update` | 通过 `name` → `newName` 重命名。 |
+| `reminders_lists_delete` | — | 按 `name` 删除列表及其中所有提醒。 |
+| `calendar_read` | — | 读取时，`startDate` 和 `endDate` 是事件 `timeZone` 中的墙上时间；定时事件还会在时区可唯一解析时提供 UTC 时间戳 `startDateISO` 和 `endDateISO`。安排或比较事件时请使用 ISO 字段。全天事件不提供这两个字段。All-day 由日期格式推断。不支持跨日历搬移。`span` 限定循环事件删除范围。`attendees`（update）邀请与会者；`occurrenceDate`（delete）排除循环序列中的单次实例——两者都需要额外配置，见[与会者与单次实例](#与会者与单次实例)。 |
+| `calendar_write` | `create`, `update` | 创建或更新事件。 |
+| `calendar_delete` | — | `span` 或 `occurrenceDate` 限定循环事件的删除范围。 |
+| `calendar_invite` | — | 向已有事件邀请 `attendees`。 |
+| `calendar_calendars_read` | — | 不传日期范围时返回 EventKit 报告的全部日历，并附上 `source` 与是否可写。传 `startDate`/`endDate` 时只返回该范围内有事件的日历，并附事件数。 |
 
 调用示例：
 
@@ -219,7 +226,7 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 ```
 
 ```json
-{ "action": "read", "filterList": "工作", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
+{ "filterList": "工作", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
 ```
 
 ```json
@@ -227,7 +234,7 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 ```
 
 ```json
-{ "action": "toggle", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4" }
+{ "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "completed": true }
 ```
 
 ```json
@@ -239,24 +246,24 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 ```
 
 ```json
-{ "action": "update", "id": "event-123", "attendees": ["alex@example.com", "sam@example.com"] }
+{ "id": "event-123", "attendees": ["alex@example.com", "sam@example.com"] }
 ```
 
 ```json
-{ "action": "delete", "id": "event-123", "occurrenceDate": "2026-09-21T09:00:00" }
+{ "id": "event-123", "occurrenceDate": "2026-09-21T09:00:00" }
 ```
 
 ### 与会者与单次实例
 
-这两个 `calendar_events` 参数是唯一不经过 `event` CLI 的写操作，因为 EventKit 本身无法表达它们。两者都需要服务器其余部分不需要的额外配置。
+这两个参数是唯一不经过 `event` CLI 的写操作，因为 EventKit 本身无法表达它们。两者都需要服务器其余部分不需要的额外配置。
 
-**`attendees`（update）**——邀请电子邮件地址加入已有事件。`EKCalendarItem.attendees` 在 macOS SDK 中是只读的，且 EventKit 没有任何发送邀请的 API，因此该写操作走 Calendar.app 的脚本接口；在本地写入与会者正是促使 iCloud 发送邀请的动作。
+**`attendees`（`calendar_invite`）**——邀请电子邮件地址加入已有事件。`EKCalendarItem.attendees` 在 macOS SDK 中是只读的，且 EventKit 没有任何发送邀请的 API，因此该写操作走 Calendar.app 的脚本接口；在本地写入与会者正是促使 iCloud 发送邀请的动作。
 
 - 需要 **Automation（自动化）** 授权：首次调用会弹窗，授权记录出现在 `系统设置 > 隐私与安全性 > 自动化`。需要 GUI 会话，因此无法在无头环境中使用。
 - 与会者必须**单独**更新。它们走 Calendar.app，而其他所有字段走 EventKit，两者之间没有共享的并发标记——合并更新没有安全的执行顺序，因此会被拒绝。请分两次调用。
 - 标题与开始日期都相同的两个事件会被**拒绝，而不是猜测**。Calendar.app 只能按标题和日期查询，写错事件会为它发出一封真实的邀请。
 
-**`occurrenceDate`（delete）**——排除循环序列中的单次实例。序列的每个实例共享同一个 EventKit 标识符，因此 `span: "this-event"` 只能排除序列的首次实例；针对之后任何一次实例时，它什么都不会写入，却仍然报告成功。提供 `occurrenceDate` 会将删除操作改走 CalDAV，后者可以直接定位到该实例。
+**`occurrenceDate`（`calendar_delete`）**——排除循环序列中的单次实例。序列的每个实例共享同一个 EventKit 标识符，因此 `span: "this-event"` 只能排除序列的首次实例；针对之后任何一次实例时，它什么都不会写入，却仍然报告成功。提供 `occurrenceDate` 会将删除操作改走 CalDAV，后者可以直接定位到该实例。
 
 - 需要 iCloud 凭据。设置 `ICLOUD_APPLE_ID` 与 `ICLOUD_APP_PASSWORD`，或设置 `ICLOUD_APPLE_ID` 并把密码存入钥匙串：
 

@@ -6,7 +6,7 @@
 import 'exit-on-epipe';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { TOOLS } from '../tools/definitions.js';
+import { TOOLS } from '../tools/index.js';
 import type { ServerConfig } from '../types/index.js';
 import { registerHandlers } from './handlers.js';
 import { PROMPT_LIST } from './prompts.js';

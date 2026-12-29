@@ -1,155 +1,18 @@
 /**
  * tools/index.ts
- * Tool routing: normalizes names, dispatches to handlers
+ * Runs a tool call: find the tool, validate, confirm, handle.
  */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type {
-  CalendarsToolArgs,
-  CalendarToolArgs,
-  ListsToolArgs,
-  RemindersToolArgs,
-  SubtasksToolArgs,
-} from '../types/index.js';
-import { MESSAGES, TOOLS as TOOL_NAMES } from '../utils/constants.js';
-import { TOOLS } from './definitions.js';
-import {
-  handleCreateCalendarEvent,
-  handleCreateReminder,
-  handleCreateReminderList,
-  handleCreateSubtask,
-  handleDeleteCalendarEvent,
-  handleDeleteReminder,
-  handleDeleteReminderList,
-  handleDeleteSubtask,
-  handleReadCalendarEvents,
-  handleReadCalendars,
-  handleReadReminderLists,
-  handleReadReminders,
-  handleReadSubtasks,
-  handleReorderSubtasks,
-  handleToggleSubtask,
-  handleUpdateCalendarEvent,
-  handleUpdateReminder,
-  handleUpdateReminderList,
-  handleUpdateSubtask,
-} from './handlers/index.js';
+import type { ToolArguments } from '../types/index.js';
+import { MESSAGES } from '../utils/constants.js';
+import { ValidationError, validateInput } from '../validation/schemas.js';
+import { REGISTRY, TOOLS, type ToolEntry } from './registry.js';
 
-type ToolArgs =
-  | RemindersToolArgs
-  | ListsToolArgs
-  | SubtasksToolArgs
-  | CalendarToolArgs
-  | CalendarsToolArgs;
-
-export type ConfirmWrite = (name: string, args: ToolArgs) => Promise<boolean>;
-
-type ToolRouter = (
-  args?: ToolArgs,
-  confirmWrite?: ConfirmWrite,
-) => Promise<CallToolResult>;
-
-type ActionHandler<TArgs extends { action: string }> = (
-  args: TArgs,
-) => Promise<CallToolResult>;
-
-type RoutedToolName =
-  | 'reminders_tasks'
-  | 'reminders_lists'
-  | 'reminders_subtasks'
-  | 'calendar_events';
-type ToolName = RoutedToolName | 'calendar_calendars';
-
-/**
- * Creates an action router for tools with multiple actions
- */
-const createActionRouter = <TArgs extends ToolArgs>(
-  toolName: RoutedToolName,
-  handlerMap: Record<TArgs['action'], ActionHandler<TArgs>>,
-): ToolRouter => {
-  return async (args?: ToolArgs, confirmWrite?: ConfirmWrite) => {
-    if (!args) {
-      return createErrorResponse('No arguments provided');
-    }
-
-    // Bind approval to a snapshot so caller changes during confirmation cannot
-    // change the operation that the user reviewed.
-    const typedArgs = structuredClone(args) as TArgs;
-    const action = typedArgs.action;
-
-    if (!(action in handlerMap)) {
-      return createErrorResponse(
-        MESSAGES.ERROR.UNKNOWN_ACTION(toolName, String(action)),
-      );
-    }
-
-    if (action !== 'read') {
-      let confirmed = false;
-      try {
-        confirmed = (await confirmWrite?.(toolName, typedArgs)) === true;
-      } catch {
-        return createErrorResponse(
-          'User confirmation is unavailable. No changes were made. Use a host that supports MCP form elicitation and try again.',
-        );
-      }
-      if (!confirmed) {
-        return createErrorResponse(
-          'Explicit user confirmation is required for this write. No changes were made.',
-        );
-      }
-    }
-
-    const handler = handlerMap[action as keyof typeof handlerMap];
-    return handler(typedArgs);
-  };
-};
-
-const TOOL_ROUTER_MAP = {
-  [TOOL_NAMES.REMINDERS_TASKS]: createActionRouter<RemindersToolArgs>(
-    TOOL_NAMES.REMINDERS_TASKS,
-    {
-      read: (reminderArgs) => handleReadReminders(reminderArgs),
-      create: (reminderArgs) => handleCreateReminder(reminderArgs),
-      update: (reminderArgs) => handleUpdateReminder(reminderArgs),
-      delete: (reminderArgs) => handleDeleteReminder(reminderArgs),
-    },
-  ),
-  [TOOL_NAMES.REMINDERS_LISTS]: createActionRouter<ListsToolArgs>(
-    TOOL_NAMES.REMINDERS_LISTS,
-    {
-      read: () => handleReadReminderLists(),
-      create: (listArgs) => handleCreateReminderList(listArgs),
-      update: (listArgs) => handleUpdateReminderList(listArgs),
-      delete: (listArgs) => handleDeleteReminderList(listArgs),
-    },
-  ),
-  [TOOL_NAMES.REMINDERS_SUBTASKS]: createActionRouter<SubtasksToolArgs>(
-    TOOL_NAMES.REMINDERS_SUBTASKS,
-    {
-      read: (subtaskArgs) => handleReadSubtasks(subtaskArgs),
-      create: (subtaskArgs) => handleCreateSubtask(subtaskArgs),
-      update: (subtaskArgs) => handleUpdateSubtask(subtaskArgs),
-      delete: (subtaskArgs) => handleDeleteSubtask(subtaskArgs),
-      toggle: (subtaskArgs) => handleToggleSubtask(subtaskArgs),
-      reorder: (subtaskArgs) => handleReorderSubtasks(subtaskArgs),
-    },
-  ),
-  [TOOL_NAMES.CALENDAR_EVENTS]: createActionRouter<CalendarToolArgs>(
-    TOOL_NAMES.CALENDAR_EVENTS,
-    {
-      read: (calendarArgs) => handleReadCalendarEvents(calendarArgs),
-      create: (calendarArgs) => handleCreateCalendarEvent(calendarArgs),
-      update: (calendarArgs) => handleUpdateCalendarEvent(calendarArgs),
-      delete: (calendarArgs) => handleDeleteCalendarEvent(calendarArgs),
-    },
-  ),
-  [TOOL_NAMES.CALENDAR_CALENDARS]: async (args?: ToolArgs) => {
-    return handleReadCalendars(args as CalendarsToolArgs | undefined);
-  },
-} satisfies Record<ToolName, ToolRouter>;
-
-const isManagedToolName = (value: string): value is ToolName =>
-  value in TOOL_ROUTER_MAP;
+export type ConfirmWrite = (
+  name: string,
+  args: ToolArguments,
+) => Promise<boolean>;
 
 /**
  * Creates an error response with the given message
@@ -161,17 +24,56 @@ function createErrorResponse(message: string): CallToolResult {
   };
 }
 
+function selectOperation(entry: ToolEntry, action: unknown) {
+  if ('operation' in entry) return entry.operation;
+  // Own keys only: "toString" is not an action.
+  return Object.entries(entry.actions).find(([name]) => name === action)?.[1];
+}
+
 export async function handleToolCall(
   name: string,
-  args?: ToolArgs,
+  args?: ToolArguments,
   confirmWrite?: ConfirmWrite,
 ): Promise<CallToolResult> {
-  if (!isManagedToolName(name)) {
-    return createErrorResponse(MESSAGES.ERROR.UNKNOWN_TOOL(name));
+  const entry = REGISTRY.get(name);
+  if (!entry) return createErrorResponse(MESSAGES.ERROR.UNKNOWN_TOOL(name));
+
+  // Bind approval to a snapshot so caller changes during confirmation cannot
+  // change the operation that the user reviewed.
+  const snapshot = structuredClone(args ?? {});
+  const { action, ...fields } = snapshot;
+  const operation = selectOperation(entry, action);
+  if (!operation) {
+    return createErrorResponse(
+      MESSAGES.ERROR.UNKNOWN_ACTION(name, String(action)),
+    );
   }
 
-  const router = TOOL_ROUTER_MAP[name];
-  return router(args, confirmWrite);
+  // Never ask the user to approve a call that cannot run.
+  try {
+    validateInput(operation.schema, fields);
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error;
+    return createErrorResponse(error.message);
+  }
+
+  if (entry.effect !== 'read') {
+    let confirmed = false;
+    try {
+      confirmed = (await confirmWrite?.(name, snapshot)) === true;
+    } catch {
+      return createErrorResponse(
+        'User confirmation is unavailable. No changes were made. Use a host that supports MCP form elicitation and try again.',
+      );
+    }
+    if (!confirmed) {
+      return createErrorResponse(
+        'Explicit user confirmation is required for this write. No changes were made.',
+      );
+    }
+  }
+
+  return operation.handle(snapshot);
 }
 
 export { TOOLS };

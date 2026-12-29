@@ -222,10 +222,6 @@ export interface ServerConfig {
 /**
  * Shared type constants for better type safety and consistency
  */
-export type ReminderAction = 'read' | 'create' | 'update' | 'delete';
-export type ListAction = 'read' | 'create' | 'update' | 'delete';
-export type CalendarAction = 'read' | 'create' | 'update' | 'delete';
-export type CalendarsAction = 'read';
 export type DueWithinOption =
   | 'today'
   | 'tomorrow'
@@ -236,27 +232,6 @@ export type DueWithinOption =
 /**
  * Action constant arrays for enum validation
  */
-export const REMINDER_ACTIONS: readonly ReminderAction[] = [
-  'read',
-  'create',
-  'update',
-  'delete',
-] as const;
-
-export const LIST_ACTIONS: readonly ListAction[] = [
-  'read',
-  'create',
-  'update',
-  'delete',
-] as const;
-
-export const CALENDAR_ACTIONS: readonly CalendarAction[] = [
-  'read',
-  'create',
-  'update',
-  'delete',
-] as const;
-
 export const DUE_WITHIN_OPTIONS: readonly DueWithinOption[] = [
   'today',
   'tomorrow',
@@ -265,121 +240,8 @@ export const DUE_WITHIN_OPTIONS: readonly DueWithinOption[] = [
   'no-date',
 ] as const;
 
-/**
- * Base tool arguments interface
- */
-interface BaseToolArgs {
-  action: string;
-}
-
-/**
- * Tool argument types - keeping flexible for handler routing while maintaining type safety
- */
-export interface RemindersToolArgs extends BaseToolArgs {
-  action: ReminderAction;
-  id?: string;
-  // Read filters
-  filterList?: string;
-  showCompleted?: boolean;
-  search?: string;
-  dueWithin?: DueWithinOption;
-  filterPriority?: 'high' | 'medium' | 'low' | 'none';
-  filterRecurring?: boolean;
-  filterLocationBased?: boolean;
-  filterTags?: string[];
-  // Write fields
-  title?: string;
-  newTitle?: string;
-  // Read-only: start of the due-date window (action='read'); update: set the
-  // start date on an existing reminder (the CLI cannot set it at create time).
-  startDate?: string;
-  dueDate?: string;
-  note?: string;
-  url?: string;
-  completed?: boolean; // update only
-  recurrence?: ReminderRecurrenceInput;
-  clearRecurrence?: boolean; // update only
-  alarms?: number[]; // minutes before the due date
-  addAlarms?: number[]; // update only
-  clearAlarms?: boolean; // update only
-  priority?: number; // 0=none, 1=high, 5=medium, 9=low
-  // Tag / subtask payload (TS-managed in the notes field)
-  tags?: string[];
-  addTags?: string[];
-  removeTags?: string[];
-  subtasks?: string[];
-  targetList?: string;
-  endDate?: string; // read only: due-date window end
-  // Location-based alarm (create/update)
-  locationTrigger?: LocationTriggerInput;
-  clearLocationTrigger?: boolean; // update only
-}
-
-/**
- * Subtask action type
- */
-export type SubtaskAction =
-  | 'read'
-  | 'create'
-  | 'update'
-  | 'delete'
-  | 'toggle'
-  | 'reorder';
-
-/**
- * Tool arguments for subtask operations
- */
-export interface SubtasksToolArgs extends BaseToolArgs {
-  action: SubtaskAction;
-  reminderId: string; // Parent reminder ID (required)
-  subtaskId?: string; // Subtask ID (for update, delete, toggle)
-  title?: string; // Subtask title (for create, update)
-  completed?: boolean; // Completion status (for update)
-  order?: string[]; // Array of subtask IDs in desired order (for reorder)
-}
-
-export interface ListsToolArgs extends BaseToolArgs {
-  action: ListAction;
-  name?: string;
-  newName?: string;
-}
-
-export interface CalendarToolArgs extends BaseToolArgs {
-  action: CalendarAction;
-  id?: string;
-  // Read filters
-  filterCalendar?: string;
-  search?: string;
-  availability?:
-    | 'not-supported'
-    | 'busy'
-    | 'free'
-    | 'tentative'
-    | 'unavailable';
-  startDate?: string;
-  endDate?: string;
-  // Write fields
-  title?: string;
-  note?: string;
-  location?: string;
-  timezone?: string;
-  url?: string | null;
-  alarms?: number[];
-  addAlarms?: number[];
-  clearAlarms?: boolean;
-  span?: 'this-event' | 'future-events'; // delete only
-  /** Email addresses to invite. Update only; routed via Calendar.app scripting. */
-  attendees?: string[];
-  /** Start of the specific occurrence to except. Delete only; routed via CalDAV. */
-  occurrenceDate?: string;
-  targetCalendar?: string; // create only
-}
-
-export interface CalendarsToolArgs extends BaseToolArgs {
-  action: CalendarsAction;
-  startDate?: string;
-  endDate?: string;
-}
+/** Unvalidated arguments of a tool call. Schemas give them their types. */
+export type ToolArguments = Record<string, unknown>;
 
 /**
  * Prompt-related type exports for consumers that need to interact with the

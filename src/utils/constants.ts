@@ -38,20 +38,21 @@ export const VALIDATION = {
 } as const;
 
 /**
- * Tool names for MCP server operations
+ * Names of the MCP tools
  */
-export const TOOLS = {
-  /** Reminder tasks management tool */
-  REMINDERS_TASKS: 'reminders_tasks',
-  /** Reminder lists management tool */
-  REMINDERS_LISTS: 'reminders_lists',
-  /** Reminder subtasks management tool */
-  REMINDERS_SUBTASKS: 'reminders_subtasks',
-  /** Calendar events management tool */
-  CALENDAR_EVENTS: 'calendar_events',
-  /** Calendar collections management tool */
-  CALENDAR_CALENDARS: 'calendar_calendars',
-} as const;
+export type ToolName =
+  | 'reminders_read'
+  | 'reminders_lists_read'
+  | 'reminders_write'
+  | 'reminders_lists_write'
+  | 'reminders_subtasks_write'
+  | 'reminders_delete'
+  | 'reminders_lists_delete'
+  | 'calendar_read'
+  | 'calendar_calendars_read'
+  | 'calendar_write'
+  | 'calendar_delete'
+  | 'calendar_invite';
 
 /**
  * Time and date constants for consistent time-based logic

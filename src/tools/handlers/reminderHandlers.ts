@@ -4,11 +4,8 @@
  */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { RemindersToolArgs } from '../../types/index.js';
-import {
-  CliUserError,
-  handleAsyncOperation,
-} from '../../utils/errorHandling.js';
+import type { ToolArguments } from '../../types/index.js';
+import { handleAsyncOperation } from '../../utils/errorHandling.js';
 import { getRepositories } from '../../utils/repositoryFactory.js';
 import {
   combineSubtasksAndNotes,
@@ -84,18 +81,11 @@ function rebuildNotesForUpdate(
   return combineSubtasksAndNotes(existingSubtasks, notesWithTags);
 }
 
-function checkTargetList(value: string | undefined): void {
-  if (value !== undefined && !value.trim()) {
-    throw new CliUserError('Provide a nonblank targetList or omit it.');
-  }
-}
-
 export const handleCreateReminder = async (
-  args: RemindersToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, CreateReminderSchema);
-    checkTargetList(validatedArgs.targetList);
 
     // Combine tags with notes if tags are provided
     let notesWithMetadata = validatedArgs.tags
@@ -125,12 +115,11 @@ export const handleCreateReminder = async (
 };
 
 export const handleUpdateReminder = async (
-  args: RemindersToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const reminderRepository = getRepositories().reminder;
     const validatedArgs = extractAndValidateArgs(args, UpdateReminderSchema);
-    checkTargetList(validatedArgs.targetList);
 
     // Empty `addTags`/`removeTags` arrays are no-ops; only fetch the current
     // reminder when there's a real change to apply.
@@ -181,7 +170,7 @@ export const handleUpdateReminder = async (
 };
 
 export const handleDeleteReminder = async (
-  args: RemindersToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, DeleteReminderSchema);
@@ -193,7 +182,7 @@ export const handleDeleteReminder = async (
 };
 
 export const handleReadReminders = async (
-  args: RemindersToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, ReadRemindersSchema);

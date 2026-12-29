@@ -4,7 +4,7 @@
  */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { SubtasksToolArgs } from '../../types/index.js';
+import type { ToolArguments } from '../../types/index.js';
 import { handleAsyncOperation } from '../../utils/errorHandling.js';
 import { getRepositories } from '../../utils/repositoryFactory.js';
 import {
@@ -12,15 +12,12 @@ import {
   parseSubtasks,
   removeSubtask,
   reorderSubtasks,
-  toggleSubtask,
   updateSubtask,
 } from '../../utils/subtaskUtils.js';
 import {
   CreateSubtaskSchema,
   DeleteSubtaskSchema,
-  ReadSubtasksSchema,
   ReorderSubtasksSchema,
-  ToggleSubtaskSchema,
   UpdateSubtaskSchema,
 } from '../../validation/schemas.js';
 import {
@@ -28,25 +25,8 @@ import {
   extractAndValidateArgs,
 } from './shared.js';
 
-export const handleReadSubtasks = async (
-  args: SubtasksToolArgs,
-): Promise<CallToolResult> => {
-  return handleAsyncOperation(async () => {
-    const validatedArgs = extractAndValidateArgs(args, ReadSubtasksSchema);
-
-    const reminder = await getRepositories().reminder.findReminderById(
-      validatedArgs.reminderId,
-    );
-    const subtasks = parseSubtasks(reminder.notes);
-
-    return createStructuredToolResult('Read reminder subtasks.', [
-      { parentTitle: reminder.title, subtasks },
-    ]);
-  }, 'read subtasks');
-};
-
 export const handleCreateSubtask = async (
-  args: SubtasksToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, CreateSubtaskSchema);
@@ -70,7 +50,7 @@ export const handleCreateSubtask = async (
 };
 
 export const handleUpdateSubtask = async (
-  args: SubtasksToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, UpdateSubtaskSchema);
@@ -103,7 +83,7 @@ export const handleUpdateSubtask = async (
 };
 
 export const handleDeleteSubtask = async (
-  args: SubtasksToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, DeleteSubtaskSchema);
@@ -128,32 +108,8 @@ export const handleDeleteSubtask = async (
   }, 'delete subtask');
 };
 
-export const handleToggleSubtask = async (
-  args: SubtasksToolArgs,
-): Promise<CallToolResult> => {
-  return handleAsyncOperation(async () => {
-    const validatedArgs = extractAndValidateArgs(args, ToggleSubtaskSchema);
-
-    const reminder = await getRepositories().reminder.findReminderById(
-      validatedArgs.reminderId,
-    );
-
-    const { notes: updatedNotes, subtask } = toggleSubtask(
-      validatedArgs.subtaskId,
-      reminder.notes,
-    );
-
-    await getRepositories().reminder.updateReminder({
-      id: validatedArgs.reminderId,
-      notes: updatedNotes,
-    });
-
-    return createStructuredToolResult('Updated subtask completion.', [subtask]);
-  }, 'toggle subtask');
-};
-
 export const handleReorderSubtasks = async (
-  args: SubtasksToolArgs,
+  args: ToolArguments,
 ): Promise<CallToolResult> => {
   return handleAsyncOperation(async () => {
     const validatedArgs = extractAndValidateArgs(args, ReorderSubtasksSchema);

@@ -104,7 +104,7 @@ action and fields, confirm when `effect` is not `read`, run the handler.
 | Risk | Mitigation |
 | --- | --- |
 | Twelve names confuse a model more than five | Apply the comparison rule in [design 1](01-agent-evaluations.md). On a confirmed regression, read the call logs. If they show the wrong tool, fix names or descriptions first. If that does not help, revise this design with the evidence. |
-| The tool list grows | It is 15,810 characters today (`JSON.stringify(TOOLS).length` at commit `649c401`). Annotations add about 100 characters per tool. Record the new size here; design 6 sets the limit. |
+| The tool list grows | It is 15,810 characters today (`JSON.stringify(TOOLS).length` at commit `649c401`). Annotations add about 100 characters per tool. It is 18,544 after this design. Design 6 sets the limit. |
 | A host ignores annotations | Annotations are hints. Until design 8 is merged, the server asks only with `--require-write-confirmation`, as today. |
 | An entry has the wrong `effect` | A literal test asserts the whole table above. |
 | Old host rules stop matching | An old "allow" is asked again. An old "deny" or "ask" rule silently stops protecting. The README mapping tells users to move those rules before they upgrade. |
@@ -119,7 +119,7 @@ could not hold one effect per tool. Step 6 is independent and can land first.
 
 | Path | Change |
 | --- | --- |
-| `src/utils/constants.ts` | `TOOLS` keys and values: the tool name in upper case, for example `REMINDERS_LISTS_DELETE: 'reminders_lists_delete'` |
+| `src/utils/constants.ts` | `ToolName`, a union of the twelve names, replaces `TOOLS` |
 | `src/types/index.ts` | Remove the five `*ToolArgs` types, `BaseToolArgs` and unused action types and constants |
 | `src/tools/registry.ts` | New. `REGISTRY: Map<string, ToolEntry>` and the derived `TOOLS` |
 | `src/tools/definitions.ts` | Export `DEFINITIONS: Record<ToolName, Tool>` without annotations |

@@ -11,14 +11,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { handleToolCall, TOOLS } from '../tools/index.js';
-import type {
-  CalendarsToolArgs,
-  CalendarToolArgs,
-  ListsToolArgs,
-  RemindersToolArgs,
-  ServerConfig,
-  SubtasksToolArgs,
-} from '../types/index.js';
+import type { ServerConfig } from '../types/index.js';
 import {
   buildPromptResponse,
   getPromptDefinition,
@@ -45,12 +38,7 @@ export function registerHandlers(
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
     handleToolCall(
       request.params.name,
-      (request.params.arguments as unknown as
-        | RemindersToolArgs
-        | ListsToolArgs
-        | SubtasksToolArgs
-        | CalendarToolArgs
-        | CalendarsToolArgs) ?? {},
+      request.params.arguments,
       async (name, args) => {
         if (!requireWriteConfirmation) return !extra.signal.aborted;
         const result = await server.elicitInput(

@@ -1259,13 +1259,11 @@ describe('ValidationSchemas', () => {
           url: null,
           isAllDay: true,
           availability: 'free',
-          targetCalendar: 'Other',
         }) as Record<string, unknown>;
 
         expect(parsed.alarms).toEqual([15, 30]);
         expect(parsed.url).toBeNull();
         expect(parsed.availability).toBe('free');
-        expect(parsed.targetCalendar).toBe('Other');
         for (const field of [
           'recurrenceRules',
           'clearRecurrence',

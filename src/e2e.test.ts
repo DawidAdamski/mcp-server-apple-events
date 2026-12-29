@@ -81,23 +81,21 @@ describe('MCP Server E2E Tests', () => {
       expect(result.tools.length).toBeGreaterThan(0);
     });
 
-    it('should include reminders_tasks tool', async () => {
+    it('should include reminders_write tool', async () => {
       const result = await client.listTools();
 
       const reminderTool = result.tools.find(
-        (t) => t.name === 'reminders_tasks' || t.name === 'reminders.tasks',
+        (t) => t.name === 'reminders_write',
       );
 
       expect(reminderTool).toBeDefined();
       expect(reminderTool?.description).toBeDefined();
     });
 
-    it('should include calendar_events tool', async () => {
+    it('should include calendar_read tool', async () => {
       const result = await client.listTools();
 
-      const calendarTool = result.tools.find(
-        (t) => t.name === 'calendar_events' || t.name === 'calendar.events',
-      );
+      const calendarTool = result.tools.find((t) => t.name === 'calendar_read');
 
       expect(calendarTool).toBeDefined();
     });
@@ -114,11 +112,10 @@ describe('MCP Server E2E Tests', () => {
   });
 
   describe('Tool Calls', () => {
-    it('should call reminders_tasks with read action', async () => {
+    it('should call reminders_read', async () => {
       const result = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_read',
         arguments: {
-          action: 'read',
           showCompleted: true,
         },
       });
@@ -128,20 +125,20 @@ describe('MCP Server E2E Tests', () => {
       expect(Array.isArray(result.content)).toBe(true);
     });
 
-    it('should call reminders_lists tool', async () => {
+    it('should call reminders_lists_read tool', async () => {
       const result = await client.callTool({
-        name: 'reminders_lists',
-        arguments: { action: 'read' },
+        name: 'reminders_lists_read',
+        arguments: {},
       });
 
       expect(result).toBeDefined();
       expect(result.content).toBeDefined();
     });
 
-    it('should call calendar_calendars tool', async () => {
+    it('should call calendar_calendars_read tool', async () => {
       const result = await client.callTool({
-        name: 'calendar_calendars',
-        arguments: { action: 'read' },
+        name: 'calendar_calendars_read',
+        arguments: {},
       });
 
       expect(result).toBeDefined();
@@ -152,7 +149,7 @@ describe('MCP Server E2E Tests', () => {
   describe('Error Handling', () => {
     it('rejects conflicting alarm modes before reaching the CLI', async () => {
       const result = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: {
           action: 'update',
           id: 'missing-reminder-e2e-fixture',
@@ -187,7 +184,7 @@ describe('MCP Server E2E Tests', () => {
 
     it('should handle invalid action arguments', async () => {
       const result = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: {
           action: 'invalid_action',
         },
@@ -203,7 +200,7 @@ describe('MCP Server E2E Tests', () => {
     it('should validate reminder create schema', async () => {
       const result = await client.listTools();
       const reminderTool = result.tools.find(
-        (t) => t.name === 'reminders_tasks' || t.name === 'reminders.tasks',
+        (t) => t.name === 'reminders_write',
       );
 
       expect(reminderTool).toBeDefined();
@@ -214,7 +211,7 @@ describe('MCP Server E2E Tests', () => {
     it('should have required title field for create action', async () => {
       const result = await client.listTools();
       const reminderTool = result.tools.find(
-        (t) => t.name === 'reminders_tasks' || t.name === 'reminders.tasks',
+        (t) => t.name === 'reminders_write',
       );
 
       const schema = reminderTool?.inputSchema;

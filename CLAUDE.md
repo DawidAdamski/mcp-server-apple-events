@@ -181,7 +181,7 @@ All prompts use a three-tier confidence system for recommendations. Confidence r
 **HIGH CONFIDENCE (>80%) — Awaiting confirmation**
 
 Recommendation: Mark "Complete project documentation" as complete
-  - Tool: reminders_tasks, action: update, id: D15A5A2B-EEDB-42DB-A368-9748F1400326, completed: true
+  - Tool: reminders_write, action: update, id: D15A5A2B-EEDB-42DB-A368-9748F1400326, completed: true
   - Rationale: Note contains complete research content, task appears finished
 ```
 

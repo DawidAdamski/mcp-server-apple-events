@@ -9,10 +9,10 @@ Feature: Bounded native reads in MCP protocol tests
     And the test does not require an account permission grant
 
     Examples:
-      | tool               |
-      | reminders_tasks    |
-      | reminders_lists    |
-      | calendar_calendars |
+      | tool                    |
+      | reminders_read          |
+      | reminders_lists_read    |
+      | calendar_calendars_read |
 
   Scenario: A permitted account read uses the same protocol
     Given a native account read succeeds before the timeout

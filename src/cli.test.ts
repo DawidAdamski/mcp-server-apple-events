@@ -60,11 +60,13 @@ describe('built CLI', () => {
           ? 'Every write requires explicit user confirmation'
           : 'Server write confirmation is disabled',
       );
-      // An invalid payload exercises the selected policy without account access.
-      const result = await client.callTool({
-        name: 'reminders_tasks',
-        arguments: { action: 'create' },
-      });
+      // Neither call reaches an account: the first lacks an approval, and the
+      // second lacks a title.
+      const result = await client.callTool(
+        required
+          ? { name: 'reminders_delete', arguments: { id: 'no-such-id' } }
+          : { name: 'reminders_write', arguments: { action: 'create' } },
+      );
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result)).toContain(
         required ? 'confirmation' : 'title',

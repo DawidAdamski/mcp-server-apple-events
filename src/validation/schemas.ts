@@ -605,13 +605,18 @@ const UnsupportedSection = z
   })
   .optional();
 
+const TargetListSchema = SafeListNameSchema.refine(
+  (value) => value === undefined || value.trim() !== '',
+  'Provide a nonblank targetList or omit it.',
+);
+
 /** Fields accepted by `event reminders create`. */
 const BaseReminderFields = {
   title: SafeTextSchema,
   dueDate: SafeDateSchema,
   note: SafeNoteSchema,
   url: SafeUrlSchema,
-  targetList: SafeListNameSchema,
+  targetList: TargetListSchema,
   section: UnsupportedSection,
   targetSection: UnsupportedSection,
   priority: PriorityValueSchema,
@@ -719,7 +724,7 @@ export const UpdateReminderSchema = z
     note: SafeNoteSchema,
     url: SafeUrlSchema,
     completed: z.boolean().optional(),
-    targetList: SafeListNameSchema,
+    targetList: TargetListSchema,
     section: UnsupportedSection,
     targetSection: UnsupportedSection,
     priority: PriorityValueSchema,
@@ -774,6 +779,11 @@ const TimeZoneSchema = z
   .max(128, 'Timezone cannot exceed 128 characters')
   .optional();
 
+// Without this field, Zod would drop attendees and report a successful write.
+const UnsupportedAttendees = z
+  .never({ invalid_type_error: 'Use calendar_invite to add attendees.' })
+  .optional();
+
 export const CreateCalendarEventSchema = z.object({
   title: SafeTextSchema,
   startDate: createRequiredDateSchema('Start date'),
@@ -790,6 +800,7 @@ export const CreateCalendarEventSchema = z.object({
   url: SafeUrlSchema,
   alarms: AlarmMinutesSchema.optional(),
   availability: WritableAvailabilitySchema,
+  attendees: UnsupportedAttendees,
 });
 
 export const ReadCalendarEventsSchema = z.object({
@@ -802,7 +813,7 @@ export const ReadCalendarEventsSchema = z.object({
 });
 
 /**
- * Attendee addresses for an update. Deliberately shape-checked rather than
+ * Attendee addresses for an invitation. Deliberately shape-checked rather than
  * RFC 5322-complete: the value is interpolated into an AppleScript string
  * literal, so the job here is rejecting anything that plainly is not an
  * address, while `escapeAppleScriptString` handles the quoting.
@@ -817,8 +828,7 @@ export const AttendeesSchema = z
       .regex(ATTENDEE_EMAIL, 'Attendee must be a valid email address'),
   )
   .min(1, 'Provide at least one attendee')
-  .max(VALIDATION.MAX_ATTENDEES, 'Too many attendees in a single call')
-  .optional();
+  .max(VALIDATION.MAX_ATTENDEES, 'Too many attendees in a single call');
 
 export const UpdateCalendarEventSchema = z
   .object({
@@ -840,15 +850,45 @@ export const UpdateCalendarEventSchema = z
     addAlarms: AlarmMinutesSchema.optional(),
     clearAlarms: z.boolean().optional(),
     availability: WritableAvailabilitySchema,
-    attendees: AttendeesSchema,
+    attendees: UnsupportedAttendees,
   })
-  .superRefine(checkAlarmModes);
+  .superRefine((value, ctx) => {
+    if (value.targetCalendar !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['targetCalendar'],
+        message:
+          'Moving a calendar event to another calendar is not supported by the underlying `event` CLI. Move it in Calendar.app, or delete and recreate it in the target calendar.',
+      });
+    }
+    checkAlarmModes(value, ctx);
+  });
 
-export const DeleteCalendarEventSchema = z.object({
+export const InviteCalendarAttendeesSchema = z.object({
   id: SafeIdSchema,
-  span: SpanSchema,
-  occurrenceDate: SafeDateSchema,
+  attendees: AttendeesSchema,
 });
+
+export const DeleteCalendarEventSchema = z
+  .object({
+    id: SafeIdSchema,
+    span: SpanSchema,
+    occurrenceDate: SafeDateSchema,
+  })
+  .superRefine((value, ctx) => {
+    // span and occurrenceDate express contradictory intents — "this or all
+    // following" versus "exactly this one". Silently honouring occurrenceDate
+    // would leave the caller believing span applied.
+    if (value.occurrenceDate && value.span) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['span'],
+        message:
+          'Provide either span or occurrenceDate, not both. span scopes a ' +
+          'change across a series; occurrenceDate excepts one occurrence.',
+      });
+    }
+  });
 
 export const ReadCalendarsSchema = z
   .object({
@@ -872,6 +912,8 @@ export const ReadCalendarsSchema = z
       });
     }
   });
+
+export const ReadReminderListsSchema = z.object({});
 
 export const CreateReminderListSchema = z.object({
   name: RequiredListNameSchema,
@@ -972,10 +1014,6 @@ const SubtaskOrderSchema = z
   .array(SubtaskIdSchema)
   .min(1, 'Order array cannot be empty');
 
-export const ReadSubtasksSchema = z.object({
-  reminderId: SafeIdSchema,
-});
-
 export const CreateSubtaskSchema = z.object({
   reminderId: SafeIdSchema,
   title: SubtaskTitleSchema,
@@ -989,11 +1027,6 @@ export const UpdateSubtaskSchema = z.object({
 });
 
 export const DeleteSubtaskSchema = z.object({
-  reminderId: SafeIdSchema,
-  subtaskId: SubtaskIdSchema,
-});
-
-export const ToggleSubtaskSchema = z.object({
   reminderId: SafeIdSchema,
   subtaskId: SubtaskIdSchema,
 });

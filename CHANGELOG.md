@@ -9,16 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
+- **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `completed`, and read the reminder by `id`.
+- Arguments are validated before the server asks for confirmation.
 - Independent fork of FradSer/mcp-server-apple-events, renamed to `apple-events-mcp`. It is marked private and is not published to npm.
 
 ### Fixed
 
+- Refuse to rename or delete a list when two lists share the name.
 - Repair the pnpm `onlyBuiltDependencies` list, which held single characters.
 
 ### Added
 
 - Write reminder location alarms with `locationTrigger`. Remove them with `clearLocationTrigger` on update. Time alerts are controlled independently.
-- **Reminder alarms are writable** — `reminders_tasks` accepts `alarms` (minutes before the due date, `0` = at the due time) on create and update, plus `addAlarms` and `clearAlarms` on update. A timed reminder does not notify without an alarm.
+- **Reminder alarms are writable** — `reminders_write` accepts `alarms` (minutes before the due date, `0` = at the due time) on create and update, plus `addAlarms` and `clearAlarms` on update. A timed reminder does not notify without an alarm.
 - **Reminders can move between lists** — `targetList` on update now moves the reminder. A move may change the reminder's ID, so use the returned one.
 
 ### Fixed

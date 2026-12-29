@@ -32,13 +32,13 @@ describe('default writes through real validation and result handling', () => {
         { action: 'create', title: 123 },
       ]) {
         expect(
-          (await client.callTool({ name: 'reminders_tasks', arguments: args }))
+          (await client.callTool({ name: 'reminders_write', arguments: args }))
             .isError,
         ).toBe(true);
       }
       expect(create).not.toHaveBeenCalled();
       const result = await client.callTool({
-        name: 'reminders_tasks',
+        name: 'reminders_write',
         arguments: {
           action: 'create',
           title: 'Example',
