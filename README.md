@@ -2,8 +2,6 @@
 
 ![Version 2.0.0-alpha.0](https://img.shields.io/badge/version-2.0.0--alpha.0-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-English | [简体中文](README.zh-CN.md)
-
 **Manage Apple Reminders and Calendar on your Mac by talking to Claude.**
 
 This project connects Claude, or another AI app that supports [MCP](https://modelcontextprotocol.io), to the Reminders and Calendar apps that you already use. You say what you need, and the change appears on your Mac, iPhone and every other device that syncs with it.
@@ -66,7 +64,7 @@ Ask: "What is on my calendar today?" macOS asks for access, and you choose **All
 
 ## About the project
 
-This is an open source project maintained by Dawid Adamski. Version 2 is a preview: it works, but details can still change. The [changelog](CHANGELOG.md) lists what is new.
+This is an open source project maintained by Dawid Adamski. Version 2 is a preview: it works, but details can still change. The [changelog](CHANGELOG.md) lists what is new, and you can report a problem in [Issues](https://github.com/DawidAdamski/mcp-server-apple-events/issues).
 
 It continues [mcp-server-apple-events](https://github.com/FradSer/mcp-server-apple-events) by Frad LEE and uses the [`event`](https://github.com/FradSer/event) tool from the same author. The license is [MIT](LICENSE). The project is not affiliated with Apple or Anthropic.
 
