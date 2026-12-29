@@ -51,6 +51,7 @@
     "build:event": "node scripts/build-event.mjs",
     "test:helper": "swift test --package-path helper",
     "build": "pnpm run clean && pnpm run build:ts && pnpm run build:event",
+    "pack:release": "bash scripts/pack-release.sh",
     "notarize": "node scripts/notarize.mjs",
     "build:release": "pnpm run clean && pnpm run build:ts && pnpm run build:event && pnpm run notarize",
     "postinstall": "node scripts/postinstall.mjs",
@@ -77,9 +78,6 @@
     "jest-environment-node": "30.4.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "8.79.0"
-  },
-  "peerDependencies": {
-    "typescript": ">=5.0.0"
   },
   "pnpm": {
     "overrides": {
