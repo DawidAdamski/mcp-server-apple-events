@@ -193,7 +193,7 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 ## 可用的 MCP 工具
 
-按服务域暴露的工具对应 Apple Reminders 与 Calendar 的不同资源。所有工具都接受一个 `action` 字段以及按操作区分的参数（MCP 客户端会自动内省完整 Zod schema，此处仅列出操作）。日期字段接受 `YYYY-MM-DD`、`YYYY-MM-DD HH:mm:ss`（本地时间）或带时区的 ISO 8601。
+按服务域暴露的工具对应 Apple Reminders 与 Calendar 的不同资源。包含多个操作的工具接受一个 `action` 字段（MCP 客户端会自动内省完整 Zod schema，此处仅列出操作）。日期字段接受 `YYYY-MM-DD`、`YYYY-MM-DD HH:mm:ss`（本地时间）或带时区的 ISO 8601。
 
 | 工具 | 操作 | 说明 |
 | --- | --- | --- |
@@ -212,6 +212,8 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 调用示例：
 
+`reminders_write`:
+
 ```json
 {
   "action": "create",
@@ -225,29 +227,43 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 }
 ```
 
+`reminders_read`:
+
 ```json
 { "filterList": "工作", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
 ```
+
+`reminders_write`:
 
 ```json
 { "action": "update", "id": "reminder-123", "completed": false, "addTags": ["followup"] }
 ```
 
+`reminders_subtasks_write`:
+
 ```json
 { "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "completed": true }
 ```
+
+`reminders_lists_write`:
 
 ```json
 { "action": "create", "name": "项目 Alpha" }
 ```
 
+`calendar_write`:
+
 ```json
 { "action": "create", "title": "Team standup", "startDate": "2026-05-04 09:00:00", "endDate": "2026-05-04 09:30:00", "targetCalendar": "工作" }
 ```
 
+`calendar_invite`:
+
 ```json
 { "id": "event-123", "attendees": ["alex@example.com", "sam@example.com"] }
 ```
+
+`calendar_delete`:
 
 ```json
 { "id": "event-123", "occurrenceDate": "2026-09-21T09:00:00" }
