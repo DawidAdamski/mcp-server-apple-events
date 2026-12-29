@@ -27,6 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A new reminder list goes to the account of your default list. Before, the helper picked any account, so a list could land on a work or school server.
+- Editing or deleting the first occurrence of a series is refused when that occurrence was already edited or deleted. Before, the delete reported success and changed nothing, and an edit brought a deleted occurrence back.
 - The priority filter finds reminders with any EventKit priority: 1 to 4 is high, 6 to 9 is low.
 - Refuse to rename or delete a list when two lists share the name.
 - Error results no longer contain raw process output, which could include private text. With `NODE_ENV=development` or `DEBUG`, the server writes it to stderr.

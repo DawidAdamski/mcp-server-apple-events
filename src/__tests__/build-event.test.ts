@@ -172,3 +172,20 @@ describe('build-event.mjs SSH-to-HTTPS git dependency workaround', () => {
     expect(buildScript).not.toMatch(/--global/);
   });
 });
+
+describe('scripts/event-patches', () => {
+  it('creates new lists in the account of the default list', () => {
+    const buildScript = readFileSync(buildScriptPath, 'utf8');
+    expect(buildScript.indexOf('await applyPatches(')).toBeLessThan(
+      buildScript.indexOf("'--show-bin-path'"),
+    );
+    const patch = readFileSync(
+      path.resolve(
+        process.cwd(),
+        'scripts/event-patches/default-account-for-new-lists.patch',
+      ),
+      'utf8',
+    );
+    expect(patch).toMatch(/^\+.*defaultCalendarForNewReminders\(\)\?\.source/m);
+  });
+});

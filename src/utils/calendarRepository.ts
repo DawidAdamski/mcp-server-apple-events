@@ -24,7 +24,7 @@ import {
   shiftDays,
   toDateOnly,
 } from './dateUtils.js';
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 import { readEventCatalog } from './eventCatalog.js';
 import { executeEventCliJson, executeEventCliPlain } from './eventCli.js';
 import { toEventDateISO } from './eventDateTime.js';
@@ -365,6 +365,7 @@ class CalendarRepository implements ICalendarRepository {
   }
 
   async updateEvent(data: UpdateEventData): Promise<CalendarEvent> {
+    await this.findFirstOccurrence(data.id);
     const args: string[] = ['calendar', 'update'];
     addArg(args, '--id', data.id);
     addOptionalArg(args, '--title', data.title);
@@ -459,11 +460,41 @@ class CalendarRepository implements ICalendarRepository {
     return this.findEventById(id);
   }
 
-  async checkDeleteEvent(id: string): Promise<CalendarEvent> {
-    return this.findEventById(id);
+  async checkDeleteEvent(id: string, span?: EventSpan): Promise<CalendarEvent> {
+    return span === 'future-events'
+      ? this.findEventById(id)
+      : this.findFirstOccurrence(id);
+  }
+
+  /**
+   * Without a span for the whole series, the CLI writes to the first
+   * occurrence. When that one was already edited or deleted, EventKit reports
+   * success for a delete that removes nothing, and an update brings a deleted
+   * occurrence back.
+   */
+  private async findFirstOccurrence(id: string): Promise<CalendarEvent> {
+    const event = await this.findEventById(id);
+    if (!event.recurrenceRules?.length) return event;
+    const day = parseReminderDueDate(toDateOnly(event.startDate)) ?? new Date();
+    // One day on each side, because the event can have its own time zone.
+    const nearby = await this.listEvents(
+      formatDateOnly(shiftDays(day, -1)),
+      formatDateOnly(shiftDays(day, 2)),
+    );
+    const isInSeries = nearby.some(
+      (found) => found.id === id && found.startDate === event.startDate,
+    );
+    if (!isInSeries) {
+      throw new CliUserError(
+        'The first occurrence of this repeating event was already edited or deleted. ' +
+          `An edited occurrence has its own id: call calendar_read with dates. ${outcomeText(false)}`,
+      );
+    }
+    return event;
   }
 
   async deleteEvent(id: string, span?: EventSpan): Promise<void> {
+    await this.checkDeleteEvent(id, span);
     const args: string[] = ['calendar', 'delete'];
     addArg(args, '--id', id);
     addOptionalArg(args, '--span', mapSpanForEvent(span));

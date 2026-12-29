@@ -34,6 +34,7 @@
     "scripts/build-event.mjs",
     "scripts/event-Info.plist",
     "scripts/event.entitlements",
+    "scripts/event-patches/",
     "CHANGELOG.md"
   ],
   "engines": {

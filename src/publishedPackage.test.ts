@@ -105,6 +105,7 @@ describe('published npm tarball', () => {
       'scripts/build-event.mjs',
       'scripts/event-Info.plist',
       'scripts/event.entitlements',
+      'scripts/event-patches/default-account-for-new-lists.patch',
       'bin/event',
     ];
 

@@ -558,7 +558,7 @@ describe('CalendarRepository (event CLI backend)', () => {
 
   describe('updateEvent', () => {
     it('normalizes legacy availability in the updated event result', async () => {
-      mockJson.mockResolvedValueOnce(
+      mockJson.mockResolvedValue(
         eventFixture({ id: 'evt-1', availability: 'notSupported' }),
       );
 
@@ -568,7 +568,7 @@ describe('CalendarRepository (event CLI backend)', () => {
     });
 
     it('passes event fields and replace/add alarm modes to the event CLI', async () => {
-      mockJson.mockResolvedValueOnce(eventFixture({ id: 'evt-1' }));
+      mockJson.mockResolvedValue(eventFixture({ id: 'evt-1' }));
 
       await calendarRepository.updateEvent({
         id: 'evt-1',
@@ -601,7 +601,7 @@ describe('CalendarRepository (event CLI backend)', () => {
     });
 
     it('maps clearing URL and alarms to explicit CLI flags', async () => {
-      mockJson.mockResolvedValueOnce(eventFixture({ id: 'evt-1' }));
+      mockJson.mockResolvedValue(eventFixture({ id: 'evt-1' }));
 
       await calendarRepository.updateEvent({
         id: 'evt-1',
@@ -620,7 +620,7 @@ describe('CalendarRepository (event CLI backend)', () => {
     });
 
     it('maps appended alarms without replacing existing ones', async () => {
-      mockJson.mockResolvedValueOnce(eventFixture({ id: 'evt-1' }));
+      mockJson.mockResolvedValue(eventFixture({ id: 'evt-1' }));
 
       await calendarRepository.updateEvent({
         id: 'evt-1',
@@ -638,7 +638,7 @@ describe('CalendarRepository (event CLI backend)', () => {
     });
 
     it('passes --timezone when provided', async () => {
-      mockJson.mockResolvedValueOnce(eventFixture({ id: 'evt-1' }));
+      mockJson.mockResolvedValue(eventFixture({ id: 'evt-1' }));
 
       await calendarRepository.updateEvent({
         id: 'evt-1',
@@ -646,12 +646,67 @@ describe('CalendarRepository (event CLI backend)', () => {
         timeZone: 'Asia/Shanghai',
       });
 
-      const args = mockJson.mock.calls[0]![0];
+      const args = mockJson.mock.lastCall![0];
       expect(optionValue(args, '--timezone')).toBe('Asia/Shanghai');
     });
   });
 
+  describe('first occurrence of a series', () => {
+    const master = eventFixture({
+      id: 'evt-1',
+      startDate: '2027-01-11 10:00:00',
+      recurrenceRules: [{ frequency: 'daily', interval: 1 }],
+    });
+    const later = { ...master, startDate: '2027-01-12 10:00:00' };
+    const edited = { ...master, id: 'evt-1/RID=1', recurrenceRules: [] };
+    const store = (listed: object[]) =>
+      mockJson.mockImplementation(async (args) =>
+        args[1] === 'list' ? listed : master,
+      );
+    const writes = () =>
+      mockPlain.mock.calls.length +
+      mockJson.mock.calls.filter(([args]) => args[1] === 'update').length;
+
+    it.each([
+      ['deleted', [later]],
+      ['edited', [edited, later]],
+    ])('refuses to write when it was already %s', async (_what, listed) => {
+      store(listed);
+      for (const write of [
+        () => calendarRepository.updateEvent({ id: 'evt-1', title: 'A' }),
+        () => calendarRepository.checkDeleteEvent('evt-1'),
+        () => calendarRepository.deleteEvent('evt-1'),
+        () => calendarRepository.deleteEvent('evt-1', 'this-event'),
+      ]) {
+        await expect(write()).rejects.toThrow(
+          /already edited or deleted\..*Nothing was changed\.$/,
+        );
+      }
+      expect(writes()).toBe(0);
+      expect(mockJson).toHaveBeenCalledWith([
+        'calendar',
+        'list',
+        '--start=2027-01-10',
+        '--end=2027-01-13',
+        '--json',
+      ]);
+      await calendarRepository.deleteEvent('evt-1', 'future-events');
+      expect(writes()).toBe(1);
+    });
+
+    it('writes when it is still in the series', async () => {
+      store([master, later]);
+      await calendarRepository.updateEvent({ id: 'evt-1', title: 'A' });
+      await calendarRepository.deleteEvent('evt-1');
+      expect(writes()).toBe(2);
+    });
+  });
+
   describe('deleteEvent', () => {
+    beforeEach(() => {
+      mockJson.mockResolvedValue(eventFixture({ id: 'evt-1' }));
+    });
+
     it('maps schema span values onto event-CLI spans', async () => {
       mockPlain.mockResolvedValue('Event deleted successfully');
 
@@ -763,7 +818,9 @@ describe('CalendarRepository occurrence processing limits', () => {
   });
 
   it('checks without a network request or a write', async () => {
-    mockJson.mockResolvedValue(weekly);
+    mockJson.mockImplementation(async (args) =>
+      args[1] === 'list' ? [weekly] : weekly,
+    );
     for (const found of [
       await calendarRepository.checkExceptOccurrence(
         'store:ABC',

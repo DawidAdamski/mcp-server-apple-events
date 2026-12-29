@@ -58,6 +58,7 @@ const answer = (command: string, words: string): string => {
   if (words.startsWith('reminders lists')) {
     return JSON.stringify(words.includes('list ') ? [LIST] : LIST);
   }
+  if (words.startsWith('calendar list')) return JSON.stringify([EVENT]);
   return JSON.stringify(words.startsWith('reminders') ? REMINDER : EVENT);
 };
 

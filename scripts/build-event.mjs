@@ -173,6 +173,39 @@ const SSH_TO_HTTPS_GIT_ENV = {
   GIT_CONFIG_VALUE_0: 'git@github.com:',
 };
 
+// Fixes to the vendored CLI that this fork needs. They stay in the submodule's
+// working tree, so a second build finds them already applied.
+async function applyPatches(patchesDir, packagePath) {
+  const files = (await fs.readdir(patchesDir))
+    .filter((name) => name.endsWith('.patch'))
+    .sort();
+  for (const name of files) {
+    const patch = (...flags) =>
+      run('/usr/bin/patch', [
+        '-p1',
+        '--batch',
+        ...flags,
+        '-d',
+        packagePath,
+        '-i',
+        path.join(patchesDir, name),
+      ]);
+    const fits = (...flags) =>
+      patch('--dry-run', ...flags).then(
+        () => true,
+        () => false,
+      );
+    if (await fits('--reverse', '--force')) continue;
+    if (!(await fits('--forward'))) {
+      throw new Error(
+        `scripts/event-patches/${name} does not fit vendor/event. Update the patch.`,
+      );
+    }
+    await patch('--forward');
+    console.log(`Applied ${name}`);
+  }
+}
+
 async function main() {
   console.log(
     'Building vendored `event` CLI (FradSer/event) for Apple Reminders MCP Server...',
@@ -271,6 +304,11 @@ async function main() {
 
   let builtBinaries;
   try {
+    await applyPatches(
+      path.join(scriptsDir, 'event-patches'),
+      eventPackagePath,
+    );
+
     // Ask SwiftPM for the actual release output directory per slice instead
     // of assuming a `.build/<triple>/release` layout, since that convention
     // is not a stable public contract.

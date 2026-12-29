@@ -79,7 +79,9 @@ a specific FradSer/event SHA). `scripts/build-event.mjs` compiles it via
 `__TEXT,__info_plist` section, copies the result to `bin/event`, and signs it
 with hardened runtime and the
 `com.apple.security.personal-information.{calendars,reminders}` entitlements
-(`scripts/event.entitlements`) for EventKit access.
+(`scripts/event.entitlements`) for EventKit access. Before compiling, it applies
+`scripts/event-patches/*.patch` to `vendor/event`; run `git -C vendor/event checkout .`
+before you move the submodule to another commit.
 
 ### Data Flow
 
