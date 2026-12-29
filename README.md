@@ -79,6 +79,7 @@ It started from [mcp-server-apple-events](https://github.com/FradSer/mcp-server-
 
 - [Approving changes](docs/approving-changes.md)
 - [Permissions and troubleshooting](docs/troubleshooting.md)
+- [Security review](docs/security-review.md): what was found, fixed and left
 - [Upgrading from version 1](docs/upgrading-to-2.md)
 
 For developers: [building and testing](docs/development.md), [tool reference](docs/tools.md).

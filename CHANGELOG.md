@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+`docs/security-review.md` lists all findings and what remains.
+
 - An invitation goes to the approved event only. The server found the event in Calendar by calendar name, title and day, so another event with the same title could be chosen, for example when the approved one was in another time zone. It now uses the identifier and passes every value to AppleScript as an argument.
 - A new event or reminder is refused when several calendars or lists have the given name and none is your default. Before, the first one was used, which could be a calendar shared by another person.
 - Deleting one occurrence checks that iCloud returned the approved event, and an identifier chosen by the organizer cannot point outside its calendar.
