@@ -167,8 +167,8 @@ operations that the tool does not have.
 | `calendar_invite` | none | `id`, `attendees` | none |
 
 Tool descriptions for this step are the texts in
-[design 6](06-tool-descriptions.md), without the sentences about paging, which
-does not exist yet, and with the current field names. They include the statement
+[design 6](06-tool-descriptions.md), without the sentences about paging and
+`detail`, which do not exist yet, and with the current field names. They include the statement
 that calendar writes and deletions can notify attendees.
 
 ### Steps

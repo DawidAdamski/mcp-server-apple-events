@@ -103,12 +103,12 @@ section and invitation messages.
    step. Array indexes are not needed, as no array holds objects.
 3. For each key in an `unrecognized_keys` issue at the top level, use the first
    match:
-   1. a hint, for `attendees` on `calendar_write`, and for `section`,
-      `filterSection` and `targetSection` everywhere;
+   1. a hint by field name, for `attendees`, `section`, `filterSection` and
+      `targetSection`;
    2. every other action whose schema has the key, in registry order;
    3. the allowed fields, from the schema's shape.
 
-   `subtasks` on `reminders_write` appends its sentence to case 2. Below the top
+   `subtasks` appends its sentence to case 2. Below the top
    level, use case 3 with the path as prefix.
 4. `ValidationError.details` uses the unknown field's name as the key. An issue
    with an empty path is shown without `: `.

@@ -134,7 +134,8 @@ All changes land together.
    readonly detail: string) }`. `summary` is shown and `detail` goes only to
    stderr in development mode.
 2. `isChangingCommand(args)` is true when one of the words before the first
-   option is `create`, `update` or `delete`.
+   option is `create`, `update` or `delete`, unless the next argument is
+   `--help`.
 3. `runEventCli` checks in this order:
    1. `ERR_CHILD_PROCESS_STDIO_MAXBUFFER`: unchanged text, plus the outcome.
    2. `killed`: timeout text, plus the outcome. Remove the current sentence about

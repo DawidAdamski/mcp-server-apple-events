@@ -43,7 +43,7 @@ backend every description too. Clients already receive both from `tools/list`.
 
 | Field | Type | When omitted | Meaning |
 | --- | --- | --- | --- |
-| `limit` | integer 1 to 200 | 50 | Maximum records on the page |
+| `limit` | integer 1 to 100 | 50 | Maximum records on the page. A page can end earlier because of its size. |
 | `cursor` | string | first page | `page.nextCursor` from the previous page |
 | `detail` | `concise` or `full` | `concise` | Fields per record |
 
@@ -149,7 +149,7 @@ characters. The sentences are quoted in the implementation plan.
 
 | Path | Change | Phase |
 | --- | --- | --- |
-| `src/utils/constants.ts` | `RESPONSE = { DEFAULT_LIMIT: 50, MAX_LIMIT: 200, MAX_PAGE_BYTES: 20_000 }`; `NOTES_UNAVAILABLE` with the current placeholder | 1 |
+| `src/utils/constants.ts` | `RESPONSE = { DEFAULT_LIMIT: 50, MAX_LIMIT: 100, MAX_PAGE_BYTES: 20_000 }`; `NOTES_UNAVAILABLE` with the current placeholder | 1 |
 | `src/tools/pagination.ts`, `src/tools/pagination.test.ts` | New | 1 |
 | `src/tools/records.ts`, `src/tools/records.test.ts` | New. `conciseReminder`, `conciseEvent` | 1 |
 | `src/tools/handlers/shared.ts` | `createStructuredToolResult(operation, records, page?)` | 1 |
@@ -186,9 +186,12 @@ characters. The sentences are quoted in the implementation plan.
    `stripTags(stripSubtasks(notes)).trim() !== ''`; for an event it is
    `notes.trim() !== ''`. Notes equal to `NOTES_UNAVAILABLE` give
    `notesUnavailable`.
-7. `priority` is omitted when 0. `timeZone` of a reminder is included only when
+7. `hasLocationTrigger` is `locationTrigger != null`, and `hasAlarms` and
+   `isRecurring` test for a non-empty array. Mapped records can hold `null` there
+   despite their type. `priority` is omitted when 0. `timeZone` of a reminder is included only when
    `dueDate` has a time.
-8. Field descriptions are in [design 6](06-tool-descriptions.md).
+8. Field descriptions are in [design 6](06-tool-descriptions.md). Add its
+   sentences about paging and `detail` to both read tools.
 
 ### Phase 2: instructions
 
@@ -219,7 +222,8 @@ Lines in this order, joined with a line break:
   before an all-day event on 31 January. Two reminders in different time zones
   sort by instant.
 - Concise records never contain `notes`, `url`, `attendees` or `alarms`. Cases:
-  notes with only tags, only subtasks, real text, and the unreadable placeholder.
+  notes with only tags, only subtasks, real text, and the unreadable placeholder;
+  `null` in `locationTrigger`, `alarms` and `recurrenceRules`.
 - `{ id }` alone passes on both tools. `id` with `limit` fails.
 - `instructions` start with the untrusted data sentence, contain both safety
   sentences in both modes, and contain no tool description.

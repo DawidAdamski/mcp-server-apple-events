@@ -91,13 +91,13 @@ marked "none" have no description, because the name and type are enough.
 | `action`, every tool that has it | none |
 | `id` on both read tools | Returns one full record. Send it without other fields. |
 | `id` on other tools | none |
-| `limit` | Records per page. Default 50. |
+| `limit` | Records per page. Default 50. A page can hold fewer because of its size. |
 | `cursor` | Continues a list: page.nextCursor from the previous result. Keep the same filters. |
 | `detail` | concise (default) returns the main fields and flags such as hasNotes; full returns everything. |
 | `reminders_read` `list` | Exact list name. |
 | `showCompleted` | Also return completed reminders. Default false. |
 | `reminders_read` `search` | Text to find in titles and notes. |
-| `dueWithin` | overdue means due before today and still open. |
+| `dueWithin` | overdue means due before today. |
 | `reminders_read` `startDate` | First day of the due-date range, such as "2026-01-31". If you send only one bound, the range covers 14 days. |
 | `reminders_read` `endDate` | Day after the last day of the due-date range, such as "2026-02-01". If you send only one bound, the range covers 14 days. |
 | `reminders_read` `priority`, `isRecurring`, `hasLocationTrigger` | none |
@@ -140,7 +140,7 @@ marked "none" have no description, because the name and type are enough.
 | `calendar_read` `availability` | none |
 | `calendar_write` `title`, `notes`, `location` | none |
 | `calendar_write` `startDate`, `endDate` | "2026-01-31 09:00:00" is local time, or the event's timeZone if set. Use "2026-01-31" on both for an all-day event. |
-| `calendar_write` `timeZone` | IANA name, such as "Europe/Warsaw". Ignored for all-day events. |
+| `calendar_write` `timeZone` | IANA name, such as "Europe/Warsaw". Only for timed events. |
 | `calendar_write` `url` | On update, null removes the link. |
 | `calendar_write` `availability` | not-supported can only be read, not written. |
 | `calendar_write` `calendar` | Create only. Exact calendar name. |

@@ -12,7 +12,7 @@ differ between the two directions:
 
 | Meaning | Input | Output |
 | --- | --- | --- |
-| Notes | `note` | `notes`, with the tag and subtask markup that input rejects |
+| Notes | `note` | `notes`, with tag markup, and subtask markup that input rejects |
 | Completed | `completed` | `isCompleted` |
 | List | `targetList`, `filterList` | `list` |
 | Calendar | `targetCalendar`, `filterCalendar` | `calendar` |
@@ -41,6 +41,7 @@ The priority filter matches only 1, 5 and 9. EventKit treats 1 to 4 as high and
   - `recurrence` replaces the one supported rule, while `recurrenceRules` can
     hold rules that this server cannot write.
   - `subtasks` on create takes titles; output adds IDs and completion.
+  - List tools take `name` and `newName` but return `title`.
   - `attendees` takes email addresses; output has names and replies.
 - Moving an event to another calendar. `calendar` on an update stays an error
   that explains this, even when the value is unchanged.
@@ -98,7 +99,7 @@ it sends the invitation, so that copy does not show the new attendees.
 
 | Risk | Mitigation |
 | --- | --- |
-| Sending `alarms` back also removes `otherAlarms` | The `alarms` description says so. Omitting `alarms` keeps both. |
+| Sending `alarms` back also removes `otherAlarms`: the time alarms of a reminder, or all of an event | The `alarms` description says so. Omitting `alarms` keeps both. |
 | A result fails client validation after the write has happened | Required keys are few, enums in output are open strings, and `null` is removed in one place. Tests validate every result shape. |
 | Writing priority back changes a stored 2 to 1 | Only when the caller sends `priority`. |
 | Output schemas add context in clients that show them to the model | They list types without descriptions. |
