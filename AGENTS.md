@@ -2,11 +2,11 @@
 
 ## Project Structure & Module Organization
 
-Source lives in `src/`, segmented into clean architecture rings so dependencies flow inward. Transport adapters sit in `src/server/`, the vendored Swift CLI binary (`bin/event`) is built from the `vendor/event` git submodule, and automation workflows stay under `src/tools/`. Shared helpers live in `src/utils/` (including `eventCli.ts` — the wrapper around `bin/event`), while `src/validation/` enforces Zod contracts on every reminder payload. Tests co-locate as `*.test.ts` beside subjects to keep TDD feedback immediate, and generated binaries rebuild instead of touching `dist/`.
+Source lives in `src/`, segmented into clean architecture rings so dependencies flow inward. Transport adapters sit in `src/server/`, the Swift helper (`bin/event`) is built from the package in `helper/`, and automation workflows stay under `src/tools/`. Shared helpers live in `src/utils/` (including `eventCli.ts` — the wrapper around `bin/event`), while `src/validation/` enforces Zod contracts on every reminder payload. Tests co-locate as `*.test.ts` beside subjects to keep TDD feedback immediate, and generated binaries rebuild instead of touching `dist/`.
 
 ## Build, Test, and Development Commands
 
-Run `pnpm install` to sync the locked dependency graph (and to build the vendored `event` CLI via the postinstall hook). Use `pnpm dev` for watch-mode TypeScript development without recompiling the Swift binary. Execute `pnpm test` to run the Jest suite through `@swc/jest` and the `__mocks__/eventCli.ts` mock. Run `pnpm exec biome check` before commits to enforce formatting, linting, and import ordering, and rebuild the native helper with `pnpm build:event` whenever the `vendor/event` submodule pin moves.
+Run `pnpm install` to sync the locked dependency graph (and to build the Swift helper via the postinstall hook). Use `pnpm dev` for watch-mode TypeScript development without recompiling the Swift binary. Execute `pnpm test` to run the Jest suite through `@swc/jest` and the `__mocks__/eventCli.ts` mock. Run `pnpm exec biome check` before commits to enforce formatting, linting, and import ordering, and rebuild the native helper with `pnpm build:event` whenever `helper/` changes. `pnpm test:helper` runs its tests.
 
 ## Coding Style & Naming Conventions
 
@@ -26,7 +26,7 @@ Store secrets exclusively in `.env.local` and load them through typed contracts 
 
 ## Permission Handling
 
-macOS permissions for Reminders and Calendar are requested by the vendored [`event`](https://github.com/FradSer/event) CLI when needed. It checks permission status before each operation:
+macOS permissions for Reminders and Calendar are requested by the Swift helper `bin/event` when needed. It checks permission status before each operation:
 
 - If authorized: proceeds directly
 - If notDetermined: requests permission automatically via `requestFullAccessToReminders` / `requestFullAccessToEvents`

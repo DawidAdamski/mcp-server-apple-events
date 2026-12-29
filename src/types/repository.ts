@@ -271,10 +271,7 @@ export interface ICalendarRepository {
    * scripting rather than the `event` CLI, because EventKit exposes attendees
    * read-only and therefore cannot write them at all.
    */
-  addAttendees(
-    id: string,
-    emails: string[],
-  ): Promise<{ event: CalendarEvent; updated: number }>;
+  addAttendees(id: string, emails: string[]): Promise<CalendarEvent>;
   /**
    * Excepts one occurrence of a recurring series. Routed over CalDAV because
    * every occurrence shares an EventKit identifier, so the CLI can only ever

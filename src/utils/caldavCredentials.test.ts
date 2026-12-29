@@ -8,12 +8,14 @@ jest.mock('node:child_process');
 const mockExecFile = execFile as unknown as jest.Mock;
 
 const keychainReturns = (value: string | null) => {
-  mockExecFile.mockImplementation((_c: string, _a: string[], cb: unknown) => {
-    (cb as (e: Error | null, o: string) => void)(
-      value === null ? new Error('not found') : null,
-      value ?? '',
-    );
-  });
+  mockExecFile.mockImplementation(
+    (
+      _c: string,
+      _a: string[],
+      _o: object,
+      cb: (e: Error | null, o: string) => void,
+    ) => cb(value === null ? new Error('not found') : null, value ?? ''),
+  );
 };
 
 const ORIGINAL = { ...process.env };

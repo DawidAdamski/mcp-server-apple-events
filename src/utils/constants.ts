@@ -13,7 +13,7 @@ export const FILE_SYSTEM = {
   /** Package.json filename for project root detection */
   PACKAGE_JSON_FILENAME: 'package.json',
 
-  /** Swift binary filename — points at the vendored `event` CLI (FradSer/event). */
+  /** The Swift helper, built from helper/. */
   SWIFT_BINARY_NAME: 'event',
 } as const;
 
@@ -30,11 +30,11 @@ export const VALIDATION = {
   MAX_LOCATION_LENGTH: 200,
   MAX_ATTENDEES: 50,
   /**
-   * Shape check for attendee addresses. Deliberately permissive on the local
-   * part — the job is rejecting anything that plainly is not an address before
-   * it reaches AppleScript interpolation, not full RFC 5322 validation.
+   * ASCII only, because other letters can look like a known address. Not full
+   * RFC 5322 validation.
    */
-  ATTENDEE_EMAIL_PATTERN: /^[^\s@"\\]+@[^\s@"\\]+\.[^\s@"\\]+$/,
+  ATTENDEE_EMAIL_PATTERN:
+    /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/,
 } as const;
 
 /**
@@ -49,9 +49,6 @@ export const RESPONSE = {
 
 /** `<milliseconds or none>:<record ID>` */
 export const CURSOR_PATTERN = /^(none|-?\d+):(.+)$/s;
-
-/** Stands in for notes that network mode cannot decrypt. */
-export const NOTES_UNAVAILABLE = '[Encrypted data unavailable]';
 
 /**
  * Names of the MCP tools

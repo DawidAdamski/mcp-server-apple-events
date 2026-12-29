@@ -8,9 +8,9 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 
 const installed = process.argv[2];
 const { name, version } = JSON.parse(readFileSync('package.json', 'utf8'));
-const source = readFileSync('vendor/event/Sources/event/main.swift', 'utf8');
-const expected = source.match(/^\s*version:\s*"([^"]+)"/m)?.[1];
-assert.ok(expected, 'Missing Swift CLI version');
+const source = readFileSync('helper/Sources/EventHelper/Command.swift', 'utf8');
+const expected = source.match(/^let helperVersion = "([^"]+)"$/m)?.[1];
+assert.ok(expected, 'Missing helper version');
 
 // Exercise the same production validator and path resolution as a normal tool.
 const { executeEventCliPlain } = await import(

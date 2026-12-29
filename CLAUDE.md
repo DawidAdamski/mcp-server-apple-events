@@ -5,14 +5,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Install dependencies (initializes vendor/event submodule + builds bin/event)
+# Install dependencies and build bin/event
 pnpm install
 
-# Build TypeScript and the vendored `event` CLI (required before running)
+# Build TypeScript and the Swift helper (required before running)
 pnpm build
 
 # Run all tests
 pnpm test
+
+# Test the Swift helper; opens no private data
+pnpm test:helper
 
 # Run a single test file
 pnpm test -- src/path/to/file.test.ts
@@ -31,7 +34,7 @@ pnpm check
 
 This is an MCP (Model Context Protocol) server providing native macOS integration with Apple Reminders and Calendar via EventKit. It is an independent fork of FradSer/mcp-server-apple-events (MIT) and is not published to npm.
 
-Two backends exist. `src/utils/repositoryFactory.ts` selects one per process from `EVENT_BACKEND_MODE`: `cli` (default, local EventKit) or `network` (opt-in encrypted AppleSyncKit snapshot, see `docs/network-mode.md`). In `cli` mode, attendees go through AppleScript and single-occurrence exceptions through CalDAV.
+Reminders and events go through the Swift helper. Attendees go through AppleScript and single-occurrence exceptions through CalDAV.
 
 ### Layer Structure
 
@@ -59,7 +62,8 @@ src/
 │       ├── calendarHandlers.ts
 │       └── shared.ts     # Shared helpers (extractAndValidateArgs, createStructuredToolResult; static summary + untrusted record envelope)
 ├── utils/
-│   ├── eventCli.ts       # Executes the vendored `event` Swift CLI, parses raw JSON
+│   ├── eventCli.ts       # Runs the Swift helper bin/event, parses raw JSON
+│   ├── osascript.ts      # Runs AppleScript; values go through stdin
 │   ├── reminderRepository.ts  # Repository pattern for reminders
 │   ├── calendarRepository.ts  # Repository pattern for calendar events
 │   ├── binaryValidator.ts     # Secure binary path validation
@@ -73,15 +77,13 @@ src/
     └── index.ts          # TypeScript interfaces and type constants
 ```
 
-The vendored `event` Swift CLI lives at `vendor/event/` (git submodule pinned to
-a specific FradSer/event SHA). `scripts/build-event.mjs` compiles it via
-`swift build -c release` with `scripts/event-Info.plist` linked into the
-`__TEXT,__info_plist` section, copies the result to `bin/event`, and signs it
-with hardened runtime and the
-`com.apple.security.personal-information.{calendars,reminders}` entitlements
-(`scripts/event.entitlements`) for EventKit access. Before compiling, it applies
-`scripts/event-patches/*.patch` to `vendor/event`; run `git -C vendor/event checkout .`
-before you move the submodule to another commit.
+The Swift helper lives in `helper/`, a Swift package without third-party
+dependencies: `Command.swift` holds the entry point, `*Commands.swift` the
+commands, `ReminderEdit.swift` and `EventEdit.swift` the changes, and
+`Records.swift` the JSON output. `scripts/build-event.mjs` builds it for
+arm64, links `scripts/event-Info.plist` into the `__TEXT,__info_plist`
+section, writes `bin/event`, and signs it with the hardened runtime and
+`scripts/event.entitlements`, which EventKit access needs.
 
 ### Data Flow
 
@@ -95,25 +97,32 @@ before you move the submodule to another commit.
 
 ### Permission Handling
 
-The `event` CLI requests EventKit permissions via the native async APIs (`requestFullAccessToReminders` / `requestFullAccessToEvents`). When access is denied, restricted, or write-only, it emits an `Error: Permission denied: …` line on stderr; `eventCli.ts` maps that into a domain-typed `CliPermissionError` (`'reminders'` or `'calendars'`) which the host surfaces verbatim.
+The `event` CLI requests EventKit permissions via the native APIs (`requestFullAccessToReminders` / `requestFullAccessToEvents`). When access is denied, restricted, or write-only, it emits an `Error: Permission denied: …` line on stderr; `eventCli.ts` maps that into a domain-typed `CliPermissionError` (`'reminders'` or `'calendars'`) which the host surfaces verbatim.
 
 `eventCli.ts` launches the validated `bin/event` directly and preserves macOS attribution to the calling application. Do not reintroduce responsibility-disclaim helpers: a public self-responsible CLI lets unrelated local processes reuse its prior EventKit grant. Each host must support EventKit permission requests, including the required usage descriptions; hosts that cannot request access fail without bypassing TCC.
 
 ### Swift Bridge
 
-The vendored `event` CLI (FradSer/event, pinned via the `vendor/event` submodule) is the only Swift code in this repository. TypeScript spawns it with raw flag args; no JSON envelope is used:
+The helper in `helper/` runs one command and exits. TypeScript spawns it with raw flag args; no JSON envelope is used:
 
 ```typescript
 // `event` prints raw JSON to stdout; errors land on stderr with non-zero exit.
 const reminders = await executeEventCliJson<ReminderJSON[]>([
   'reminders',
   'list',
-  '--completed',
+  '--include-completed',
   '--json',
 ]);
 ```
 
 Non-JSON commands (e.g. `event reminders delete`) call `executeEventCliPlain` instead, which returns the trimmed stdout text.
+
+Rules for the Swift code:
+
+- Check every option before `Access.withStore`, so that a wrong command changes nothing.
+- Convert `EKEvent` and `EKReminder` to records inside `withStore`. They lose their fields when the store is released.
+- Keep the prefixes in `HelperError`; `eventCli.ts` reads them.
+- Keep the package free of third-party dependencies.
 
 ## Key Patterns
 
@@ -144,7 +153,8 @@ Code that throws after a failed step states the outcome with `outcomeText(mayHav
 - Tests use Jest with `@swc/jest`; type checking runs separately via `tsc --noEmit`
 - Mock the CLI executor in `src/utils/__mocks__/eventCli.ts` (`jest.mock('./eventCli.js')`)
 - Coverage thresholds live in `jest.config.mjs` (currently 93/78/97/94 statements/branches/functions/lines)
-- `src/__tests__/build-event.test.ts` pins the contract of `scripts/build-event.mjs` (calls `swift build -c release` with the `__info_plist` sectcreate flags, copies to `bin/event`, signs with `--options runtime` and `--entitlements scripts/event.entitlements`)
+- `src/__tests__/build-event.test.ts` pins the build script, Info.plist and entitlements; `scripts/check-event.sh` checks the built program
+- `pnpm test:helper` runs the Swift tests (Swift Testing)
 - `src/utils/projectUtils.ts` is excluded from coverage (import.meta.url incompatible with Jest)
 
 ### Notes Field Conventions
@@ -166,7 +176,7 @@ When modifying notes programmatically, preserve existing tags and subtasks unles
 
 ## Critical Constraints
 
-- **macOS only**: Requires EventKit framework
+- **Apple silicon Macs only**: requires macOS 14 and EventKit. No Linux and no Intel; `os` and `cpu` in `package.json` stop the installation
 - **Permission handling**: Swift layer manages `EKEventStore.authorizationStatus()`
 - **Binary security**: Path validation in `binaryValidator.ts` restricts allowed binary locations
 - **Date formats**: Prefer `YYYY-MM-DD HH:mm:ss` for local time, ISO 8601 with timezone for UTC

@@ -233,9 +233,12 @@ export function findSecureBinaryPath(
  * Environment-specific binary validation
  */
 export function getEnvironmentBinaryConfig(): Partial<BinarySecurityConfig> {
+  // Checked in every mode, so that no other variable can turn it off.
+  const expectedHash = process.env.SWIFT_BINARY_HASH;
   if (process.env.NODE_ENV === 'test') {
     // Relaxed validation for testing
     return {
+      expectedHash,
       requireAbsolutePath: false,
       maxFileSize: 100 * 1024 * 1024, // 100MB for test
     };
@@ -244,16 +247,16 @@ export function getEnvironmentBinaryConfig(): Partial<BinarySecurityConfig> {
   if (process.env.NODE_ENV === 'development') {
     // Development mode - log more details
     return {
+      expectedHash,
       maxFileSize: 100 * 1024 * 1024, // 100MB for dev
     };
   }
 
   // Production mode - strict validation
   return {
-    expectedHash: process.env.SWIFT_BINARY_HASH,
-    // The universal bin/event sits at ~51.7MB today; 80MB matches the
-    // published-tarball size-sanity bound and leaves room for vendor bumps
-    // without surfacing as a misleading "binary not found" error.
+    expectedHash,
+    // Far above the real size, about 1 MB. A file over the limit is reported
+    // as missing, which would mislead.
     maxFileSize: 80 * 1024 * 1024, // 80MB
     requireAbsolutePath: true,
   };

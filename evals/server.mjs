@@ -7,10 +7,10 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { createServer } from '../dist/server/server.js';
 import { __setRepositories } from '../dist/utils/repositoryFactory.js';
 import { createFixture } from './fixture.mjs';
+import { UNSUPPORTED } from './memory.mjs';
 
 const file = process.env.EVAL_RESULT_FILE;
 if (!file) throw new Error('EVAL_RESULT_FILE is required.');
-delete process.env.EVENT_BACKEND_MODE;
 
 const { repositories, invitations, snapshot } = await createFixture();
 __setRepositories(repositories);
@@ -43,7 +43,7 @@ transport.send = async (message, options) => {
       name: params.name,
       arguments: params.arguments,
       isError: 'error' in message || message.result.isError === true,
-      unsupported: text.includes('unavailable in network mode'),
+      unsupported: text.includes(UNSUPPORTED),
       resultChars: text.length,
     });
     // Save before answering: the client may stop the server right after.

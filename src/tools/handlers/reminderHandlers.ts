@@ -95,8 +95,9 @@ export const handleCreateReminder = async (
       ? combineTagsAndNotes(validatedArgs.tags, validatedArgs.notes)
       : validatedArgs.notes;
 
-    if (validatedArgs.subtasks && validatedArgs.subtasks.length > 0) {
-      const subtasks = createSubtasksFromTitles(validatedArgs.subtasks);
+    // Also after tags alone: removing one from the text can form a marker.
+    if (validatedArgs.tags || validatedArgs.subtasks?.length) {
+      const subtasks = createSubtasksFromTitles(validatedArgs.subtasks ?? []);
       notesWithMetadata = combineSubtasksAndNotes(subtasks, notesWithMetadata);
     }
 

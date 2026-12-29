@@ -79,9 +79,6 @@ describe('write confirmation over MCP', () => {
     createServer({ name: 'test', version: '1.0.0', ...config });
   let testServer: ReturnType<typeof server>;
   let client: Client;
-  const realPlatform = process.platform;
-  const setPlatform = (value: NodeJS.Platform) =>
-    Object.defineProperty(process, 'platform', { value });
   let confirm: jest.Mock<Promise<ElicitResult>, []>;
 
   async function connect(
@@ -103,7 +100,6 @@ describe('write confirmation over MCP', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    setPlatform('darwin');
     jest.mocked(askWithDialog).mockResolvedValue('unavailable');
     confirm = jest.fn().mockResolvedValue({ action: 'decline' });
     for (const handler of Object.values(handlers).filter(jest.isMockFunction))
@@ -124,8 +120,6 @@ describe('write confirmation over MCP', () => {
   });
 
   afterEach(async () => {
-    setPlatform(realPlatform);
-    delete process.env.EVENT_BACKEND_MODE;
     await client.close();
     await testServer.close();
   });
@@ -331,8 +325,8 @@ describe('write confirmation over MCP', () => {
         },
       });
       const message = elicitation.params.message;
-      expect(message).toContain('Run calendar_write with these values?');
-      expect(message).toContain(`notes: "${forgedText}"`);
+      expect(message).toMatch(/^Change ".*" on .*\? New values:/);
+      expect(message).toContain(`notes: "${forgedText.replace(/\n/g, ' ↵ ')}"`);
       return confirm();
     });
     confirm.mockResolvedValueOnce({
@@ -382,14 +376,6 @@ describe('write confirmation over MCP', () => {
     await deleteOne();
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(askWithDialog).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(['linux', 'network'])('has no dialog on %s', async (where) => {
-    if (where === 'linux') setPlatform('linux');
-    else process.env.EVENT_BACKEND_MODE = 'network';
-    await connect(false);
-    expect(await text(deleteOne())).toContain('this app cannot ask for it');
-    expect(askWithDialog).not.toHaveBeenCalled();
   });
 
   it('refuses a question that is too long instead of cutting it', async () => {

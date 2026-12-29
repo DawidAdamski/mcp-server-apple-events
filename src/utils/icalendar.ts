@@ -15,7 +15,7 @@
  * Rewriting by property name alone silently corrupts both.
  */
 
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 
 const MAX_OCTETS = 75;
 const MAX_CALENDAR_BYTES = 2 * 1024 * 1024;
@@ -193,6 +193,42 @@ const lineIn = (
 const blockHas = (lines: string[], block: Block, name: string): boolean =>
   lineIn(lines, block, name) !== undefined;
 
+/** The VEVENT that describes the whole series. */
+const findMaster = (lines: string[]): { blocks: Block[]; master: Block } => {
+  const blocks = veventBlocks(lines, componentOf(lines));
+  if (blocks.length === 0) {
+    throw new CliUserError('Calendar object contains no VEVENT.');
+  }
+
+  // Edited occurrences are VEVENTs of their own. Only the master carries RRULE
+  // and no RECURRENCE-ID.
+  const [master, ...others] = blocks.filter(
+    (b) => !blockHas(lines, b, 'RECURRENCE-ID') && blockHas(lines, b, 'RRULE'),
+  );
+  if (!master) {
+    throw new CliUserError(
+      'Event is not recurring; there is no occurrence to except.',
+    );
+  }
+  if (others.length > 0) {
+    throw new CliUserError(
+      'Calendar object contains more than one recurring master; cannot tell ' +
+        'which series the occurrence belongs to.',
+    );
+  }
+  return { blocks, master };
+};
+
+export const seriesTitle = (lines: string[]): string | undefined => {
+  const line = lineIn(lines, findMaster(lines).master, 'SUMMARY');
+  // A parameter value can hold a colon only inside quotation marks.
+  return line
+    ?.replace(/^SUMMARY(?:;[^:";]*(?:"[^"]*")?)*:/i, '')
+    .replace(/\\([\\;,nN])/g, (_, c: string) =>
+      c.toLowerCase() === 'n' ? '\n' : c,
+    );
+};
+
 const ICAL_STAMP = /^\d{8}T\d{6}Z?$/;
 
 /**
@@ -220,31 +256,7 @@ export const exceptOccurrence = (
     );
   }
 
-  const components = componentOf(lines);
-  const blocks = veventBlocks(lines, components);
-  if (blocks.length === 0) {
-    throw new CliUserError('Calendar object contains no VEVENT.');
-  }
-
-  // A series with overrides is the *common* case for occurrence editing — the
-  // overrides exist because someone already edited an occurrence. Only the
-  // master carries RRULE and no RECURRENCE-ID; the rest describe single
-  // instances and are left alone unless they name the instant being excepted.
-  const masters = blocks.filter(
-    (b) => !blockHas(lines, b, 'RECURRENCE-ID') && blockHas(lines, b, 'RRULE'),
-  );
-  if (masters.length === 0) {
-    throw new CliUserError(
-      'Event is not recurring; there is no occurrence to except.',
-    );
-  }
-  if (masters.length > 1) {
-    throw new CliUserError(
-      'Calendar object contains more than one recurring master; cannot tell ' +
-        'which series the occurrence belongs to.',
-    );
-  }
-  const master = masters[0] as Block;
+  const { blocks, master } = findMaster(lines);
 
   const dtstart = lineIn(lines, master, 'DTSTART');
   const params = dtstart
@@ -272,17 +284,20 @@ export const exceptOccurrence = (
         .includes(stamp),
   );
 
-  // An override naming this instant must go with it. Left behind it survives as
-  // a detached event once its parent occurrence is excepted, so the occurrence
-  // appears to come back — indistinguishable from the exception having failed.
-  const doomed = blocks.filter((b) => {
+  // It can have another time, title and guests, which the approved question did
+  // not show. Its own id leads to a question that does.
+  const isEdited = blocks.some((b) => {
     const rid = lineIn(lines, b, 'RECURRENCE-ID');
-    if (!rid) return false;
-    const value = rid.slice(rid.indexOf(':') + 1);
-    return value.replace(/Z$/, '') === stamp.replace(/Z$/, '');
+    const value = rid?.slice(rid.indexOf(':') + 1);
+    return value?.replace(/Z$/, '') === stamp.replace(/Z$/, '');
   });
+  if (isEdited) {
+    throw new CliUserError(
+      `This occurrence was edited and has its own id. Call calendar_read with dates, and delete it by that id. ${outcomeText(false)}`,
+    );
+  }
 
-  if (alreadyExcepted && doomed.length === 0) return [...lines];
+  if (alreadyExcepted) return [...lines];
 
   const sequenceLine = lineIn(lines, master, 'SEQUENCE');
   const sequence = Number.parseInt(
@@ -292,23 +307,10 @@ export const exceptOccurrence = (
   const now = utcStamp();
 
   const out: string[] = [];
-  // Blocks are disjoint and ordered by position, so advance through each
-  // removal interval once instead of searching every interval for every line.
-  let doomedIndex = 0;
   lines.forEach((line, index) => {
-    let removed = doomed[doomedIndex];
-    while (removed && index > removed.end) {
-      doomedIndex += 1;
-      removed = doomed[doomedIndex];
-    }
-    if (removed && index >= removed.start) return;
     const inMaster = index >= master.start && index <= master.end;
     if (index === master.end) {
-      if (!alreadyExcepted) out.push(exdate);
-      // Emitted here rather than spliced afterwards: an index into `lines` does
-      // not survive into `out` once doomed blocks are dropped, and searching
-      // `out` for the first END:VEVENT would land in whichever block happens to
-      // come first — nothing in this function requires that to be the master.
+      out.push(exdate);
       if (sequenceLine === undefined) out.push('SEQUENCE:1');
     }
     if (inMaster && propName(line) === 'SEQUENCE') {

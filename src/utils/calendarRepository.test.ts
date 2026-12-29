@@ -1,6 +1,6 @@
 /**
  * calendarRepository.test.ts
- * Tests for the calendar repository against the vendored `event` CLI.
+ * Tests for the calendar repository against the Swift helper.
  *
  * Scenarios are organized by the shapes the repository exposes:
  *   - read by id   → `event calendar get --id=<id> --json`, a direct EventKit
@@ -750,6 +750,7 @@ describe('CalendarRepository occurrence processing limits', () => {
     'UID:ABC',
     'DTSTART:20260907T090000Z',
     'RRULE:FREQ=WEEKLY',
+    'SUMMARY:Series',
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -760,6 +761,7 @@ describe('CalendarRepository occurrence processing limits', () => {
   });
   const weekly = eventFixture({
     id: 'store:ABC',
+    title: 'Series',
     recurrenceRules: [{ frequency: 'weekly' }],
   });
   const wire = (body: string) => {

@@ -9,12 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
+- **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. `docs/upgrading-to-2.md` lists the new names. Move permission rules in your MCP client to them before you upgrade.
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `isCompleted`, and read the reminder by `id`.
 - **Breaking:** `reminders_read` and `calendar_read` return pages of concise records, sorted by time. Use `page.nextCursor` for the next page and `detail: "full"` for every field. A read by `id` accepts no other field.
+- **Breaking:** a Mac with Apple silicon is required. The package has no program for Intel, and npm refuses to install it there and on Linux.
+- **Breaking:** network mode is removed, with `EVENT_BACKEND_MODE` and its other variables. It read reminders from a synchronized copy in the cloud, which only FradSer's `event` could fill.
+- The project has its own Swift helper in `helper/`. It replaces the `event` program of FradSer and its Git submodule, has no third-party dependencies, and is about 0.5 MB instead of 50 MB. Clone without `--recurse-submodules`.
+- An update that would silently remove the time of a due date, because `startDate` has no time, is refused.
+- The repository no longer contains the built `bin/event`. Install a release, or build it with `pnpm build:event`.
+- The README is shorter. Details moved to `docs/`.
 - The server instructions no longer repeat the tool list.
 - Tool and field descriptions are shorter and say when to use another tool.
-- **Breaking:** fields have the same names and formats in input and output: `list`, `calendar`, `notes`, `isCompleted`, `timeZone`, `tags`, a word for `priority`, and minutes for `alarms`. `clearAlarms` is removed; send an empty `alarms` array. The README lists every change.
+- **Breaking:** fields have the same names and formats in input and output: `list`, `calendar`, `notes`, `isCompleted`, `timeZone`, `tags`, a word for `priority`, and minutes for `alarms`. `clearAlarms` is removed; send an empty `alarms` array. `docs/upgrading-to-2.md` lists every change.
 - **Breaking:** a create or update returns the same record as a read by `id`. An invitation returns the event's `id`, `title` and the invited addresses.
 - Arguments are validated before the server asks for confirmation.
 - A failed call says whether data changed. After a possible change, it asks to check before a retry. "Not found" errors name the tool that lists current ids or names.
@@ -27,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- "This week" starts on the first day of your region on Node.js 26. Before, it always started on Sunday there.
+- Changing an event in another time zone to all-day, or back, keeps the given dates. Before, the start could move by a day.
 - A new reminder list goes to the account of your default list. Before, the helper picked any account, so a list could land on a work or school server.
 - Editing or deleting the first occurrence of a series is refused when that occurrence was already edited or deleted. Before, the delete reported success and changed nothing, and an edit brought a deleted occurrence back.
 - The priority filter finds reminders with any EventKit priority: 1 to 4 is high, 6 to 9 is low.
@@ -34,8 +42,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Error results no longer contain raw process output, which could include private text. With `NODE_ENV=development` or `DEBUG`, the server writes it to stderr.
 - Repair the pnpm `onlyBuiltDependencies` list, which held single characters.
 
+### Security
+
+- An invitation goes to the approved event only. The server found the event in Calendar by calendar name, title and day, so another event with the same title could be chosen, for example when the approved one was in another time zone. It now uses the identifier and passes every value to AppleScript as an argument.
+- A new event or reminder is refused when several calendars or lists have the given name and none is your default. Before, the first one was used, which could be a calendar shared by another person.
+- Deleting one occurrence checks that iCloud returned the approved event, and an identifier chosen by the organizer cannot point outside its calendar.
+- Notes with very long runs of spaces can no longer stop the server for minutes.
+- In questions, line breaks in stored text appear as ↵, so the text cannot look like a part of the question. An invitation shows the guests again at the end, and a deletion says when others can get a cancellation.
+- Questions show characters that would be invisible as �, count long runs of blanks, and replace more look-alike quotation marks. Before, an approved invitation could carry hidden private data.
+- Changes run one after another. No other change can alter an item while a question about it is open.
+- The question about a list shows some of its reminders, and an invitation shows the end, the repeat rule and the other guests. With `--confirm all`, changes to reminders, checklists and events show the title instead of an id.
+- `--confirm invite` also asks before an event with attendees is deleted.
+- Invitations are refused for addresses with letters outside the English alphabet, which can imitate a known address, and for an edited occurrence of a series.
+- Questions and invitations no longer appear in the process list of the Mac.
+- `NODE_ENV=test` no longer makes the server start a helper from the current folder, and `SWIFT_BINARY_HASH` is checked in every mode.
+- Deleting one occurrence also compares the title, and refuses an occurrence that was edited.
+- Lines in a checklist section that are not checklist items stay in the notes. Before, the next change deleted them.
+- One very long title or tag no longer fills a whole page of results.
+- A move to a list name that several lists share is refused, also when the reminder is already in one of them.
+- A release contains its dependencies in the tested versions. npm downloads nothing else.
+
 ### Added
 
+- A version tag builds the package on macOS and publishes it as a GitHub release.
 - Every tool publishes an `outputSchema`.
 - Write reminder location alarms with `locationTrigger`. Remove them with `clearLocationTrigger` on update. Time alerts are controlled independently.
 - **Reminder alarms are writable** — `reminders_write` accepts `alarms` (minutes before the due date, `0` = at the due time) on create and update, plus `addAlarms` on update. A timed reminder does not notify without an alarm.

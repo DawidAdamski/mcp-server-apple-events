@@ -20,6 +20,8 @@ export interface ToolOperation {
   handle: (args: ToolArguments) => Promise<CallToolResult>;
   /** Checks that the call is possible and returns the question to ask. */
   describe?: (args: unknown) => Promise<questions.Description>;
+  /** Changes an event, so its attendees can get to know about it. */
+  reachesAttendees?: boolean;
 }
 
 export type ToolEntry = {
@@ -92,7 +94,11 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
   entry('reminders_write', 'write', LOCAL_CHANGE, {
     actions: {
       create: op(schemas.CreateReminderSchema, handlers.handleCreateReminder),
-      update: op(schemas.UpdateReminderSchema, handlers.handleUpdateReminder),
+      update: op(
+        schemas.UpdateReminderSchema,
+        handlers.handleUpdateReminder,
+        questions.describeReminderUpdate,
+      ),
     },
   }),
   entry('reminders_lists_write', 'write', LOCAL_CHANGE, {
@@ -109,12 +115,25 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
   }),
   entry('reminders_subtasks_write', 'write', LOCAL_CHANGE, {
     actions: {
-      create: op(schemas.CreateSubtaskSchema, handlers.handleCreateSubtask),
-      update: op(schemas.UpdateSubtaskSchema, handlers.handleUpdateSubtask),
-      delete: op(schemas.DeleteSubtaskSchema, handlers.handleDeleteSubtask),
+      create: op(
+        schemas.CreateSubtaskSchema,
+        handlers.handleCreateSubtask,
+        questions.describeSubtasks('create'),
+      ),
+      update: op(
+        schemas.UpdateSubtaskSchema,
+        handlers.handleUpdateSubtask,
+        questions.describeSubtasks('update'),
+      ),
+      delete: op(
+        schemas.DeleteSubtaskSchema,
+        handlers.handleDeleteSubtask,
+        questions.describeSubtasks('delete'),
+      ),
       reorder: op(
         schemas.ReorderSubtasksSchema,
         handlers.handleReorderSubtasks,
+        questions.describeSubtasks('reorder'),
       ),
     },
   }),
@@ -152,19 +171,25 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
         schemas.CreateCalendarEventSchema,
         handlers.handleCreateCalendarEvent,
       ),
-      update: op(
-        schemas.UpdateCalendarEventSchema,
-        handlers.handleUpdateCalendarEvent,
-        questions.describeEventUpdate,
-      ),
+      update: {
+        ...op(
+          schemas.UpdateCalendarEventSchema,
+          handlers.handleUpdateCalendarEvent,
+          questions.describeEventUpdate,
+        ),
+        reachesAttendees: true,
+      },
     },
   }),
   entry('calendar_delete', 'delete', SHARED_CHANGE, {
-    operation: op(
-      schemas.DeleteCalendarEventSchema,
-      handlers.handleDeleteCalendarEvent,
-      questions.describeEventDelete,
-    ),
+    operation: {
+      ...op(
+        schemas.DeleteCalendarEventSchema,
+        handlers.handleDeleteCalendarEvent,
+        questions.describeEventDelete,
+      ),
+      reachesAttendees: true,
+    },
   }),
   // Appends only, but a sent invitation cannot be recalled.
   entry('calendar_invite', 'invite', SHARED_CHANGE, {

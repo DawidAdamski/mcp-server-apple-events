@@ -46,12 +46,6 @@ describe('postinstall.mjs source-build fallback guidance', () => {
     expect(postinstallScript).toMatch(/build-event\.mjs/);
   });
 
-  it('tells git-clone users how to initialize the vendor/event submodule on failure', () => {
-    expect(postinstallScript).toMatch(
-      /git submodule update --init --recursive/,
-    );
-  });
-
   it('exits gracefully (code 0) even when the build fails, so install never hard-fails', () => {
     expect(postinstallScript).toMatch(
       /catch\(\(error\)\s*=>\s*\{[\s\S]*?process\.exit\(0\)/,

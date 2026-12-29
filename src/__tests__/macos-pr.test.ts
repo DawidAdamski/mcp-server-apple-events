@@ -12,29 +12,26 @@ import { join, resolve } from 'node:path';
 describe('macOS pull request checks', () => {
   it('checks every PR with read permissions and no persisted credentials', () => {
     const workflow = readFileSync('.github/workflows/macos-pr.yml', 'utf8');
-    expect(workflow).toMatch(/^on: pull_request$/m);
+    expect(workflow).toMatch(
+      /^on:\n {2}pull_request:\n(?: {2}#.*\n)? {2}workflow_dispatch:\n {2}workflow_call:$/m,
+    );
     expect(workflow).toMatch(/^permissions:\n {2}contents: read$/m);
     expect(workflow).not.toMatch(
       /: write\b|secrets\.|npm publish|git push|pull_request_target/,
     );
-    expect(workflow.match(/persist-credentials: false/g)).toHaveLength(2);
+    expect(workflow.match(/persist-credentials: false/g)).toHaveLength(1);
     for (const match of workflow.matchAll(/uses: (\S+)/g)) {
       expect(match[1]).toMatch(/@[a-f0-9]{40}$/);
     }
     expect(workflow).toContain('github.event.pull_request.head.sha');
-    expect(workflow).toContain('repository: FradSer/event');
-    expect(workflow).toContain('git rev-parse HEAD:vendor/event');
+    expect(workflow).toContain('swift test --package-path helper');
     expect(workflow).toContain("APPLE_SIGNING_IDENTITY: '-'");
     expect(workflow).toContain(
       'pnpm install --frozen-lockfile --ignore-scripts',
     );
     const builds = workflow.split('pnpm run build:event');
     expect(builds).toHaveLength(2);
-    for (const part of builds)
-      expect(part).toContain('bash scripts/check-universal-event.sh');
-    expect(readFileSync('scripts/check-universal-event.sh', 'utf8')).toContain(
-      'lipo bin/event -verify_arch arm64 x86_64',
-    );
+    expect(builds[1]).toContain('bash scripts/check-event.sh');
     expect(workflow).toContain('actions/upload-artifact@');
   });
 
@@ -51,7 +48,6 @@ describe('macOS pull request checks', () => {
           '--add-alarm',
           '--clear-alarms',
           '--list',
-          '--no-shortcuts',
           '--location',
           '--latitude',
           '--longitude',

@@ -59,16 +59,17 @@ describe('built CLI', () => {
           ? 'asks the user to approve every change'
           : 'does not ask the user to approve',
       );
-      // Neither call reaches an account: the first lacks an approval and has no
-      // lookup before the question, and the second lacks a title.
+      // Neither call reaches an account: the first is declined and has no
+      // lookup before the question, and the second lacks a title. Without the
+      // question, the first would still fail, because its list does not exist.
       const result = await client.callTool(
         required
           ? {
-              name: 'reminders_subtasks_write',
+              name: 'reminders_write',
               arguments: {
-                action: 'delete',
-                reminderId: 'no-such-id',
-                subtaskId: 'aa',
+                action: 'create',
+                title: 'cli-test',
+                list: 'no-such-list',
               },
             }
           : { name: 'reminders_write', arguments: { action: 'create' } },

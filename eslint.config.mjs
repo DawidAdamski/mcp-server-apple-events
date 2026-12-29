@@ -8,7 +8,7 @@ export default defineConfig(
   {
     ignores: [
       'dist/',
-      'vendor/',
+      'helper/',
       'coverage/',
       'evals/results/',
       // tsconfig.json excludes these, so ESLint has no types for them.

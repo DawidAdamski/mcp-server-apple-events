@@ -24,7 +24,6 @@ const object = (properties: Fields, ...required: string[]): Schema => ({
 
 const NOTE_FLAGS: Fields = {
   hasNotes: flag,
-  notesUnavailable: flag,
   hasUrl: flag,
   detailOmitted: flag,
 };

@@ -8,8 +8,9 @@ Options:
   -h, --help          Show this help and exit.
 
 Policies:
-  invite       Invitations, and changes to events that have attendees.
-  destructive  The above, and deletions of reminders, lists and events.
+  invite       Invitations, and changes to events that have attendees,
+               deletions included.
+  destructive  The above, and all deletions of reminders, lists and events.
   all          Every change.
   off          Nothing. The host must authorize changes. A prompt injection can
                then delete items and send invitations.

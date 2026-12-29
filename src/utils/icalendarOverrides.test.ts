@@ -1,14 +1,8 @@
 /**
  * icalendarOverrides.test.ts
  *
- * A series carries override VEVENTs precisely because someone already edited one
- * of its occurrences — which makes it the common case for anyone editing an
- * occurrence again, not an exotic one. Refusing it outright, as the first cut
- * did, blocked the population most likely to need this.
- *
- * Adding an EXDATE is safe here; the only extra work is dropping an override
- * whose RECURRENCE-ID names the same instant, which would otherwise survive as
- * a detached event after its parent occurrence was excepted.
+ * A series carries override VEVENTs because someone edited one of its
+ * occurrences. The other occurrences can still be excepted.
  */
 
 import { CliUserError } from './errorHandling.js';
@@ -70,22 +64,10 @@ describe('exceptOccurrence — series that already has overrides', () => {
     expect(out.filter((l) => l === 'SEQUENCE:1')).toHaveLength(2);
   });
 
-  // Excepting the instant an override describes must remove the override too.
-  // Left behind, it survives as a detached event after its parent occurrence is
-  // gone — the occurrence "comes back", moved, which looks like the exception
-  // silently failed.
-  it('removes an override whose RECURRENCE-ID matches the excepted instant', () => {
-    const out = exceptOccurrence(withOverride, '20260914T090000');
-    expect(overrideBlocks(out)).toHaveLength(0);
-    expect(out).not.toContain('SUMMARY:Weekly thing (moved)');
-    expect(out).toContain('EXDATE;TZID=America/Los_Angeles:20260914T090000');
-  });
-
-  it('keeps the master and VTIMEZONE when removing an override', () => {
-    const out = exceptOccurrence(withOverride, '20260914T090000');
-    expect(out).toContain('SUMMARY:Weekly thing');
-    expect(out).toContain('BEGIN:VTIMEZONE');
-    expect(out.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(1);
+  it('refuses an occurrence that was edited, because the question did not show it', () => {
+    expect(() => exceptOccurrence(withOverride, '20260914T090000')).toThrow(
+      /was edited and has its own id.*Nothing was changed/,
+    );
   });
 
   it('still refuses a resource with no recurring master', () => {
@@ -251,30 +233,5 @@ describe('bounded occurrence rewriting', () => {
         '20260914T090000Z',
       ),
     ).toThrow(/nested VEVENT/i);
-  });
-
-  it('removes 1000 matching overrides without a range search for every line', () => {
-    const lines = [
-      ...master,
-      ...Array.from({ length: 1000 }, () => override).flat(),
-      'BEGIN:VTIMEZONE',
-      'TZID:UTC',
-      'END:VTIMEZONE',
-      'END:VCALENDAR',
-    ];
-    const some = jest.spyOn(Array.prototype, 'some');
-    let out: string[];
-    let searches: number;
-    try {
-      out = exceptOccurrence(lines, '20260914T090000Z');
-      searches = some.mock.calls.length;
-    } finally {
-      some.mockRestore();
-    }
-    expect(searches).toBeLessThanOrEqual(1);
-    expect(out.filter((line) => line === 'BEGIN:VEVENT')).toHaveLength(1);
-    expect(out).toContain('EXDATE:20260914T090000Z');
-    expect(out).toContain('SEQUENCE:1');
-    expect(out).toContain('TZID:UTC');
   });
 });

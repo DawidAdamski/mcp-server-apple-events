@@ -5,8 +5,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { FILE_SYSTEM } from './constants.js';
+import { moduleDir } from './moduleDir.js';
 
 // Project root is immutable for the lifetime of the process. Cache the first
 // resolved path so subsequent MCP tool calls skip the up-to-10-level walk +
@@ -25,8 +25,7 @@ export function findProjectRoot(
   if (cachedProjectRoot) {
     return cachedProjectRoot;
   }
-  const currentDir = getCurrentModuleDir();
-  const root = locateProjectRoot(currentDir, maxDepth);
+  const root = locateProjectRoot(moduleDir, maxDepth);
 
   if (root) {
     cachedProjectRoot = root;
@@ -89,19 +88,4 @@ function isCorrectProjectRoot(dir: string): boolean {
     // This allows the search to continue up the directory tree
     return false;
   }
-}
-
-/**
- * Get the current module's directory
- * Handles both production and test environments
- */
-function getCurrentModuleDir(): string {
-  if (process.env.NODE_ENV === 'test') {
-    return path.join(process.cwd(), 'src', 'utils');
-  }
-
-  // In production, use import.meta.url
-  // This line is excluded from coverage due to Jest ESM limitations
-  /* istanbul ignore next */
-  return path.dirname(fileURLToPath(import.meta.url));
 }

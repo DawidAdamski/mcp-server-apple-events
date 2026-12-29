@@ -14,7 +14,13 @@ import {
   CalDavError,
   request,
 } from './caldavClient.js';
-import { exceptOccurrence, serialize, unfold } from './icalendar.js';
+import { outcomeText } from './errorHandling.js';
+import {
+  exceptOccurrence,
+  serialize,
+  seriesTitle,
+  unfold,
+} from './icalendar.js';
 
 const ROOT = 'https://caldav.icloud.com';
 
@@ -36,6 +42,29 @@ const tagValue = (xml: string, localName: string): string | undefined => {
   return match?.[1]?.trim();
 };
 
+const XML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** The text of an element. Without decoding, "A &amp; B" would not be "A & B". */
+const tagText = (xml: string, localName: string): string | undefined =>
+  tagValue(xml, localName)
+    ?.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, (_, text: string) =>
+      text.replace(/&/g, '&amp;'),
+    )
+    .replace(
+      /&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|apos));/gi,
+      (entity, hex, decimal, name) => {
+        if (name) return XML_ENTITIES[name.toLowerCase()] ?? entity;
+        const code = hex ? Number.parseInt(hex, 16) : Number(decimal);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+      },
+    );
+
 /**
  * The href nested inside a named element.
  *
@@ -46,7 +75,7 @@ const tagValue = (xml: string, localName: string): string | undefined => {
  */
 const hrefInside = (xml: string, localName: string): string | undefined => {
   const inner = tagValue(xml, localName);
-  return inner === undefined ? undefined : tagValue(inner, 'href');
+  return inner === undefined ? undefined : tagText(inner, 'href');
 };
 
 const propfind = async (
@@ -99,12 +128,23 @@ export const findCollectionHref = async (
     '1',
   );
 
-  for (const block of responses(listBody)) {
-    const name = tagValue(block, 'displayname');
-    const href = tagValue(block, 'href');
-    if (name === calendarName && href) return absolute(href, homeUrl);
+  const hrefs = responses(listBody)
+    .filter((block) => tagText(block, 'displayname') === calendarName)
+    .map((block) => tagText(block, 'href'))
+    .filter((href) => href !== undefined);
+  // The name is left out, because another person can choose it.
+  if (hrefs.length > 1) {
+    throw new CalDavError(
+      `Several iCloud calendars have the name of this calendar. Rename one first. ${outcomeText(false)}`,
+    );
   }
-  throw new CalDavError(`No CalDAV collection found named "${calendarName}".`);
+  const [href] = hrefs;
+  if (!href) {
+    throw new CalDavError(
+      `iCloud has no calendar with the name of this calendar. ${outcomeText(false)}`,
+    );
+  }
+  return absolute(href, homeUrl);
 };
 
 /**
@@ -131,6 +171,8 @@ export interface ExceptOccurrenceInput {
   calendarName: string;
   /** iCalendar UID, which for iCloud is also the resource filename. */
   uid: string;
+  /** The title that the person approved. */
+  title: string;
   /** ISO start of the occurrence to except. */
   occurrenceDate: string;
 }
@@ -142,14 +184,24 @@ export const exceptOccurrenceViaCalDav = async (
     input.credentials,
     input.calendarName,
   );
-  const href = `${collection.replace(/\/$/, '')}/${input.uid}.ics`;
+  // The organizer chooses the UID. Unencoded, "../" could leave the calendar.
+  const href = `${collection.replace(/\/$/, '')}/${encodeURIComponent(input.uid)}.ics`;
 
   const current = await request('GET', href, input.credentials);
   const etag = current.headers.get('etag') ?? undefined;
   const scheduleTag = current.headers.get('schedule-tag') ?? undefined;
 
+  const lines = unfold(current.body);
+  if (
+    !lines.includes(`UID:${input.uid}`) ||
+    seriesTitle(lines)?.trim() !== input.title.trim()
+  ) {
+    throw new CalDavError(
+      `iCloud returned another event than the approved one. ${outcomeText(false)}`,
+    );
+  }
   const stamp = toICalStamp(input.occurrenceDate);
-  const updated = exceptOccurrence(unfold(current.body), stamp);
+  const updated = exceptOccurrence(lines, stamp);
 
   await request('PUT', href, input.credentials, {
     body: serialize(updated),

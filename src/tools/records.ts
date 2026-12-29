@@ -5,7 +5,6 @@
  */
 
 import type { Alarm, CalendarEvent, Reminder } from '../types/index.js';
-import { NOTES_UNAVAILABLE } from '../utils/constants.js';
 import { dueDateForDayFilter } from '../utils/dateFiltering.js';
 import { toEventDateISO } from '../utils/eventDateTime.js';
 import { toPriorityName } from '../utils/priority.js';
@@ -99,11 +98,6 @@ export function fullEvent(event: CalendarEvent): object {
   return { ...rest, ...splitAlarms(alarms) };
 }
 
-const noteFlags = (notes: string | undefined, ownText: string) =>
-  notes === NOTES_UNAVAILABLE
-    ? { notesUnavailable: true }
-    : { hasNotes: ownText.trim() !== '' };
-
 export function reminderKey({ id, dueDate, timeZone }: Reminder): SortKey {
   if (!dueDate) return { time: undefined, id };
   const instant = hasTime(dueDate)
@@ -127,7 +121,7 @@ export function eventKey(event: CalendarEvent): SortKey {
 }
 
 export function conciseReminder(reminder: Reminder): object {
-  const { id, title, list, isCompleted, dueDate, notes } = reminder;
+  const { id, title, list, isCompleted, dueDate } = reminder;
   const priority = toPriorityName(reminder.priority);
   return {
     id,
@@ -140,7 +134,7 @@ export function conciseReminder(reminder: Reminder): object {
       priority: priority !== 'none' && priority,
       tags: isFilled(reminder.tags) && reminder.tags,
       subtaskProgress: reminder.subtaskProgress,
-      ...noteFlags(notes, ownNotes(reminder)),
+      hasNotes: ownNotes(reminder).trim() !== '',
       hasUrl: Boolean(reminder.url),
       hasAlarms: Object.keys(reminderAlarms(reminder)).length > 0,
       hasLocationTrigger: reminder.locationTrigger != null,
@@ -166,7 +160,7 @@ export function conciseEvent(event: CalendarEvent): object {
       location: event.location,
       availability: availability !== 'busy' && availability,
       status: status !== 'confirmed' && status !== 'none' && status,
-      ...noteFlags(event.notes, event.notes ?? ''),
+      hasNotes: (event.notes ?? '').trim() !== '',
       hasUrl: Boolean(event.url),
       isRecurring: isFilled(event.recurrenceRules),
       isDetached: event.isDetached,

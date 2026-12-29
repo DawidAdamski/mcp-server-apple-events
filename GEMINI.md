@@ -15,8 +15,8 @@ This project is a Model Context Protocol (MCP) server that provides native integ
 The project follows a 4-layer Clean Architecture:
 1.  **Server Layer** (`src/server/`): Handles MCP protocol communication and request routing.
 2.  **Handlers Layer** (`src/tools/handlers/`): Business logic for specific tools (reminders, calendars).
-3.  **Utils/Repository Layer** (`src/utils/`): Helper functions, validation, data access patterns, and `eventCli.ts` — the wrapper around the vendored `event` CLI.
-4.  **Native Bridge**: The vendored [`event`](https://github.com/FradSer/event) Swift CLI (built from `vendor/event` submodule into `bin/event`) directly interacts with the macOS EventKit API and handles permissions.
+3.  **Utils/Repository Layer** (`src/utils/`): Helper functions, validation, data access patterns, and `eventCli.ts` — the wrapper around the Swift helper `bin/event`.
+4.  **Native Bridge**: The Swift helper (built from `helper/` into `bin/event`) directly interacts with the macOS EventKit API and handles permissions.
 
 ## Building and Running
 
@@ -44,10 +44,10 @@ The server exposes 5 main tools:
 4.  **`calendar_invite`**: Send invitations to an existing event.
 
 ## Permission Handling
-The vendored `event` CLI requests EventKit permissions via the native async APIs (`requestFullAccessToReminders` / `requestFullAccessToEvents`). When access is denied / restricted / write-only it emits `Error: Permission denied: …` on stderr; `src/utils/eventCli.ts` maps that into a domain-typed `CliPermissionError` (`reminders` or `calendars`). `eventCli.ts` launches the validated `bin/event` directly and preserves macOS attribution to the calling application. Do not reintroduce responsibility-disclaim helpers: a public self-responsible CLI lets unrelated local processes reuse its prior EventKit grant. Each host must support EventKit permission requests, including the required usage descriptions; hosts that cannot request access fail without bypassing TCC.
+The helper requests EventKit permissions via the native APIs (`requestFullAccessToReminders` / `requestFullAccessToEvents`). When access is denied / restricted / write-only it emits `Error: Permission denied: …` on stderr; `src/utils/eventCli.ts` maps that into a domain-typed `CliPermissionError` (`reminders` or `calendars`). `eventCli.ts` launches the validated `bin/event` directly and preserves macOS attribution to the calling application. Do not reintroduce responsibility-disclaim helpers: a public self-responsible CLI lets unrelated local processes reuse its prior EventKit grant. Each host must support EventKit permission requests, including the required usage descriptions; hosts that cannot request access fail without bypassing TCC.
 
 ## Critical Constraints
-*   **macOS Only**: Strictly requires macOS with the EventKit framework.
+*   **Apple silicon Macs only**: requires macOS 14 and EventKit. No Linux and no Intel.
 *   **Binary Security**: `binaryValidator.ts` restricts the executable path to `bin/event` under the resolved project root.
 *   **Date Formats**: Favors `YYYY-MM-DD HH:mm:ss` for local time and ISO 8601 for UTC.
 
@@ -70,9 +70,9 @@ The vendored `event` CLI requests EventKit permissions via the native async APIs
 ## Key Files
 *   `src/index.ts`: Entry point.
 *   `src/server/server.ts`: Server configuration.
-*   `vendor/event/`: git submodule pointing at the vendored Swift CLI (FradSer/event).
+*   `helper/`: Swift package of the helper.
 *   `src/utils/eventCli.ts`: Wrapper around `bin/event` — argv composition, raw JSON parsing, stderr → error mapping.
-*   `scripts/build-event.mjs`: Builds `vendor/event` and produces `bin/event`.
+*   `scripts/build-event.mjs`: Builds `helper/` and produces `bin/event`.
 *   `src/tools/definitions.ts`: MCP tool schema definitions.
 *   `src/tools/handlers/subtaskHandlers.ts`: Subtask business logic.
 *   `docs/migration-to-event-cli.md`: Dropped-field table & migration notes.

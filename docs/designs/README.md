@@ -29,9 +29,8 @@ Write confirmation comes early because the tool split alone enforces nothing.
 
 - The fork breaks compatibility with the 1.x tool names and field names. There
   are no aliases for old names.
-- Both backends (`cli` and `network`) keep working. Network mode gets no new
-  features. A tool that network mode cannot serve returns the existing
-  `NotSupportedInThisModeError`.
+- Network mode was removed after these designs were written. Ignore the parts
+  about it.
 - No new runtime dependencies. `zod/v3` stays; moving to zod 4 is out of scope.
 - Results are compared with the rule in design 1, called "no confirmed
   regression".

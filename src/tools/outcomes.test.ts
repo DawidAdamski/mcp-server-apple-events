@@ -54,7 +54,7 @@ const calls: string[] = [];
 let failure: Error | undefined;
 
 const answer = (command: string, words: string): string => {
-  if (command === 'osascript') return 'OK:1';
+  if (command === '/usr/bin/osascript') return 'OK';
   if (words.startsWith('reminders lists')) {
     return JSON.stringify(words.includes('list ') ? [LIST] : LIST);
   }
@@ -72,7 +72,8 @@ beforeEach(() => {
   ) => {
     const words = `${args.join(' ')} `;
     const changes =
-      command === 'osascript' || /\b(create|update|delete)\b/.test(words);
+      command === '/usr/bin/osascript' ||
+      /\b(create|update|delete)\b/.test(words);
     calls.push(changes ? 'change' : 'read');
     const callback = rest[rest.length - 1] as (...result: unknown[]) => void;
     callback(failure ?? null, answer(command, words), '');

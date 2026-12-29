@@ -63,9 +63,9 @@ function findSubtaskSection(notes: string) {
 }
 
 // Regex to match individual subtask lines: [ ] {id} title or [x] {id} title.
-// `\s*` at the end absorbs a trailing `\r` left behind when a CRLF-terminated
-// block is split on `\n`.
-const SUBTASK_LINE_REGEX = /^\[([ x])\]\s*\{([a-f0-9]+)\}\s*(.+?)\s*$/;
+// The title starts with a visible character and takes the rest, so long runs of
+// spaces in notes from other people cannot slow the match down.
+const SUBTASK_LINE_REGEX = /^\[([ x])\]\s*\{([a-f0-9]+)\}\s*(\S.*)$/s;
 
 /**
  * Generates a short unique ID (8 hex characters)
@@ -125,19 +125,26 @@ export function serializeSubtasks(subtasks: Subtask[]): string {
 }
 
 /**
- * Removes the subtask section from notes, returning clean content
- * @param notes - The notes string with potential subtasks
- * @returns Notes content without subtask section
+ * Removes the subtasks from notes. Lines of the section that are not subtasks,
+ * such as `[ ] Eggs` typed in the Reminders app, stay as ordinary notes, so a
+ * later write does not delete them.
  */
 export function stripSubtasks(notes: string | null | undefined): string {
   if (!notes) return '';
 
   const section = findSubtaskSection(notes);
-  const cleanNotes = section
-    ? notes.slice(0, section.start) + notes.slice(section.end)
-    : notes;
+  if (!section) return tidy(notes);
 
-  return cleanNotes
+  const otherLines = notes
+    .slice(section.contentStart, section.contentEnd)
+    .split(/\r?\n/)
+    .filter((line) => line.trim() && !SUBTASK_LINE_REGEX.test(line));
+  const before = notes.slice(0, section.start);
+  return tidy([before, ...otherLines].join('\n') + notes.slice(section.end));
+}
+
+function tidy(notes: string): string {
+  return notes
     .replace(/\n{3,}/g, '\n\n') // Collapse multiple newlines
     .trim();
 }
@@ -153,8 +160,12 @@ export function combineSubtasksAndNotes(
   subtasks: Subtask[],
   notes: string | undefined,
 ): string {
-  // Remove existing subtasks section from notes
-  const cleanNotes = stripSubtasks(notes);
+  // A marker that is left, for example after a tag inside it was removed, would
+  // hide the text between it and the real section.
+  const cleanNotes = stripSubtasks(notes).replace(
+    /^---((?:END )?SUBTASKS)---$/gm,
+    '- $1 -',
+  );
   const subtaskSection = serializeSubtasks(subtasks);
 
   if (cleanNotes && subtaskSection) {

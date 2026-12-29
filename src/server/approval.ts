@@ -31,13 +31,6 @@ export async function askForApproval(
   if (server.getClientCapabilities()?.elicitation?.form) {
     return askWithForm(server, text, request);
   }
-  // In network mode the server can run where nobody sees its screen.
-  if (
-    process.platform !== 'darwin' ||
-    process.env.EVENT_BACKEND_MODE === 'network'
-  ) {
-    return 'unavailable';
-  }
   return askWithDialog(text, {
     signal: request.signal,
     timeoutMs: APPROVAL_TIMEOUT_MS,

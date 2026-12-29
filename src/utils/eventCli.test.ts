@@ -100,78 +100,6 @@ describe('eventCli', () => {
     delete process.env.EVENTKIT_CLI_TIMEOUT_MS;
   });
 
-  describe('reminder CLI compatibility', () => {
-    it.each([
-      ['create', '--alarm=0'],
-      ['update', '--alarm=10'],
-      ['update', '--add-alarm=60'],
-      ['update', '--clear-alarms'],
-      ['update', '--list=Work'],
-      ['create', '--location=Home'],
-      ['update', '--latitude=30'],
-      ['update', '--longitude=-10'],
-      ['update', '--radius=100'],
-      ['update', '--proximity=leave'],
-      ['update', '--clear-location'],
-    ])('checks %s %s before sending private data or mutating a reminder', async (action, option) => {
-      respondWith({
-        stdout: '  --alarm-test  --list-name  --clear-alarms-all',
-      });
-      await expect(
-        executeEventCliJson([
-          'reminders',
-          action,
-          '--title=Private',
-          option,
-          '--json',
-        ]),
-      ).rejects.toThrow(/bundled event CLI.*No changes/);
-      expect(mockExecFile).toHaveBeenCalledTimes(1);
-      expect(mockExecFile.mock.calls[0]?.[1]).toEqual([
-        'reminders',
-        action,
-        '--help',
-      ]);
-    });
-
-    it('only issues a single write when the CLI supports all requested options', async () => {
-      respondWith({ stdout: '{"id":"new"}' });
-      mockExecFile.mockImplementationOnce(((
-        _file: string,
-        _args: string[],
-        _options: ExecFileOptions,
-        callback: NonNullable<ExecFileCallback>,
-      ) => {
-        callback(null, '  -l, --list <list>\n  --alarm <alarm> ...', '');
-        return {} as ChildProcess;
-      }) as unknown as typeof execFile);
-      const args = [
-        'reminders',
-        'update',
-        '--list=Work',
-        '--alarm=0',
-        '--json',
-      ];
-      await expect(executeEventCliJson(args)).resolves.toEqual({ id: 'new' });
-      expect(mockExecFile).toHaveBeenCalledTimes(2);
-      expect(mockExecFile.mock.calls[1]?.[1]).toEqual(args);
-    });
-
-    it('does not probe for pre-existing create --list support', async () => {
-      respondWith({ stdout: '{"id":"1"}' });
-      const args = [
-        'reminders',
-        'create',
-        '--list=Work',
-        '--title=--alarm=0',
-        '--json',
-      ];
-      await executeEventCliJson(args);
-      expect(mockExecFile).toHaveBeenCalledTimes(1);
-      expect(mockExecFile.mock.calls[0]?.[1]).toEqual(args);
-    });
-  });
-
   describe('executeEventCliJson — success', () => {
     it('parses raw JSON array from stdout (no envelope)', async () => {
       respondWith({
@@ -230,30 +158,6 @@ describe('eventCli', () => {
       expect(result).toEqual({ ok: true });
     });
 
-    it('parses the JSON document when a note precedes it on stdout', async () => {
-      // `event` < 0.8.0 printed the missing-Shortcut notes to stdout before
-      // the document, so a create with a url looked like a parse failure
-      // although the reminder was saved (issue #145). A client that retries
-      // on error then creates a duplicate.
-      respondWith({
-        stdout: [
-          'Note: AdvancedReminderEdit shortcut not found.',
-          'Install it at: https://www.icloud.com/shortcuts/b578334075754da9ba6e50b501515808',
-          'Without it, only basic reminder fields (title, notes, dueDate, priority) can be set.',
-          JSON.stringify({ id: 'rem-1', url: 'https://example.com' }, null, 2),
-          '',
-        ].join('\n'),
-      });
-
-      const result = await executeEventCliJson<{ id: string; url: string }>([
-        'reminders',
-        'create',
-        '--json',
-      ]);
-
-      expect(result).toEqual({ id: 'rem-1', url: 'https://example.com' });
-    });
-
     it('rejects stdout that carries only notes and no JSON document', async () => {
       respondWith({ stdout: 'Note: AdvancedReminderEdit shortcut not found.' });
 
@@ -263,36 +167,6 @@ describe('eventCli', () => {
         message: UNUSABLE + UNKNOWN,
         detail: expect.stringContaining('Invalid CLI output'),
       });
-    });
-
-    it('recovers a note before a large document without re-parsing every object', async () => {
-      // A bottom-up scan tried every nested object line before the array's
-      // own line, so a legacy note on a multi-megabyte listing re-parsed the
-      // whole suffix per line and blocked the event loop for seconds.
-      const events = Array.from({ length: 4000 }, (_, index) => ({
-        id: `evt-${index}`,
-        title: `Event ${index}`,
-        calendar: 'Work',
-        notes: `note for event ${index}`,
-      }));
-      respondWith({
-        stdout: `Note: AdvancedReminderEdit shortcut not found.\n${JSON.stringify(
-          events,
-          null,
-          2,
-        )}`,
-      });
-
-      const startedAt = performance.now();
-      const result = await executeEventCliJson<unknown[]>([
-        'calendar',
-        'list',
-        '--json',
-      ]);
-      const elapsedMs = performance.now() - startedAt;
-
-      expect(result).toHaveLength(4000);
-      expect(elapsedMs).toBeLessThan(500);
     });
   });
 
@@ -393,24 +267,24 @@ describe('eventCli', () => {
       ]);
 
       await expect(promise).rejects.toThrow(
-        "Not found: Reminder with ID 'nonexistent-id-12345' not found",
+        "Not found: Reminder with ID 'nonexistent-id-12345' not found. Call reminders_read for current ids. Nothing was changed.",
       );
       await expect(promise).rejects.toMatchObject({ name: 'CliUserError' });
     });
 
-    it('throws CliUserError for ArgumentParser usage errors (exit 64)', async () => {
+    it('throws CliUserError for usage errors (exit 64)', async () => {
       const error = Object.assign(new Error('Command failed'), {
         code: 64,
       }) as ExecFileException;
       respondWith({
         stdout: '',
-        stderr: "Error: Missing expected argument '--title <title>'\n",
+        stderr: 'Error: --title is required.\n',
         error,
       });
 
       await expect(
         executeEventCliJson(['reminders', 'create', '--json']),
-      ).rejects.toThrow("Missing expected argument '--title <title>'");
+      ).rejects.toThrow('--title is required.');
     });
 
     it('keeps raw stderr out of the message when no "Error:" prefix is present', async () => {

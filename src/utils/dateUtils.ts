@@ -21,6 +21,8 @@ export function getTomorrowStart(): Date {
   return tomorrow;
 }
 
+type WeekInfo = { firstDay?: number };
+
 /**
  * Gets the first day of the week for the current locale using Intl.Locale API.
  * @returns 0-6 where 0=Sunday, 1=Monday, ..., 6=Saturday
@@ -30,10 +32,12 @@ function getLocaleFirstDay(): number {
     // Get the default locale from the system
     const defaultLocale =
       Intl.DateTimeFormat().resolvedOptions().locale || 'en-US';
-    const locale = new Intl.Locale(defaultLocale);
-    const weekInfo = (
-      locale as Intl.Locale & { weekInfo?: { firstDay?: number } }
-    ).weekInfo;
+    const locale = new Intl.Locale(defaultLocale) as Intl.Locale & {
+      getWeekInfo?: () => WeekInfo;
+      weekInfo?: WeekInfo;
+    };
+    // Node 26 has only the method, and Node 20 may have only the property.
+    const weekInfo = locale.getWeekInfo?.() ?? locale.weekInfo;
     if (weekInfo?.firstDay !== undefined) {
       // Intl returns 1-7 where 1=Monday, 7=Sunday
       // Convert to JS format 0-6 where 0=Sunday
@@ -47,7 +51,7 @@ function getLocaleFirstDay(): number {
 
 /**
  * Creates a date object representing the start of the current calendar week.
- * Uses Intl.Locale.weekInfo for locale-aware week start when available.
+ * Uses the week information of Intl.Locale for locale-aware week start when available.
  * Falls back to Sunday for environments without Intl.Locale support.
  */
 export function getWeekStart(): Date {

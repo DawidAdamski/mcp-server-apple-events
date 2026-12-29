@@ -64,7 +64,8 @@ dkms.conf
 .LSOverride
 
 # Icon must end with two \r
-Icon
+Icon
+
 
 # Thumbnails
 ._*
@@ -352,11 +353,9 @@ _.seed
 /bin/event
 /bin/event-disclaim
 
-# vendored event package build output
-/vendor/event/.build/
-/vendor/event/.build-arm64/
-/vendor/event/.build-x86_64/
-/vendor/event/.swiftpm/
+# Swift helper build output
+/helper/.build*/
+/helper/.swiftpm/
 
 # yarn v2
 

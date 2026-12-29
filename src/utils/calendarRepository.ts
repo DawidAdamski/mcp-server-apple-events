@@ -1,6 +1,6 @@
 /**
  * calendarRepository.ts
- * Repository for calendar event data access via the vendored `event` CLI.
+ * Repository for calendar event data access via the Swift helper.
  *
  * Read-only fields (structured location, all-day toggle, recurrence rules)
  * are passed through from JSON when present. See
@@ -39,27 +39,16 @@ import { parseReminderDueDate } from './reminderDateParser.js';
 const DEFAULT_READ_WINDOW_DAYS = 14;
 
 /**
- * The iCalendar UID for an event, which iCloud also uses as the CalDAV
- * resource name.
+ * The iCalendar UID of an event, which iCloud also uses as the name of its
+ * CalDAV resource. An EventKit id is `<calendar id>:<UID>`.
  *
- * The vendored `event` CLI never emits `calendarItemExternalIdentifier` — its
- * `CalendarEvent` model has no such field — so `externalId` is absent in
- * practice and reading it alone left the occurrence-exception path unable to
- * address any resource at all. EventKit's identifier is
- * `<calendar UUID>:<item UUID>` and on an iCloud account the item half *is*
- * the UID: verified against a live collection, where the id tail, the `.ics`
- * resource name, and the `UID:` property inside it all agreed, and where the
- * same tail appeared on the organizer's and the attendee's separate copies of
- * one invitation (a per-store row id would differ).
- *
- * `externalId` still wins when present so a future CLI that supplies it needs
- * no change here. A non-iCloud event yields a UID that simply has no resource
- * behind it, and the CalDAV GET reports that rather than writing anywhere.
+ * The organizer chooses the UID, so it can hold any text. Cutting at a later
+ * colon would let `x:<other UID>` name another event.
  */
 const icalUidFor = (event: CalendarEvent): string | undefined => {
   if (event.externalId) return event.externalId;
-  const tail = event.id.split(':').pop();
-  return tail && tail !== event.id ? tail : undefined;
+  const colon = event.id.indexOf(':');
+  return colon === -1 ? undefined : event.id.slice(colon + 1) || undefined;
 };
 
 /**
@@ -385,27 +374,24 @@ class CalendarRepository implements ICalendarRepository {
     return mapEvent(await executeEventCliJson<EventJSON>(args));
   }
 
-  /**
-   * Attendee writes bypass the `event` CLI entirely: EventKit declares
-   * `attendees` read-only, so the CLI has no flag that could carry them. The
-   * event is resolved here first so the caller addresses it the same way as any
-   * other update — by id — while Calendar.app is driven by title and date,
-   * which is the only handle its scripting interface offers. For a recurring
-   * series, `event.startDate` is the master DTSTART; Calendar.app finds the
-   * series at that anchor.
-   */
-  async addAttendees(
-    id: string,
-    emails: string[],
-  ): Promise<{ event: CalendarEvent; updated: number }> {
+  /** EventKit cannot change attendees, so this goes through Calendar. */
+  async addAttendees(id: string, emails: string[]): Promise<CalendarEvent> {
     const event = await this.findEventById(id);
-    const { updated } = await addAttendeesToEvent({
+    const uid = icalUidFor(event);
+    // An edited occurrence is `<UID>/RID=<number>`. Calendar could take it for
+    // the whole series.
+    if (!uid || uid.includes('/RID=')) {
+      throw new CliUserError(
+        `Calendar cannot find this event by its id. ${outcomeText(false)} The user can invite people in the Calendar app.`,
+      );
+    }
+    await addAttendeesToEvent({
       calendarName: event.calendar,
-      summary: event.title,
-      date: toDateOnly(event.startDate),
-      attendees: emails.map((email) => ({ email })),
+      uid,
+      title: event.title,
+      emails,
     });
-    return { event, updated };
+    return event;
   }
 
   private async occurrenceTarget(id: string, occurrenceDate: string) {
@@ -443,6 +429,7 @@ class CalendarRepository implements ICalendarRepository {
       credentials,
       calendarName: event.calendar,
       uid,
+      title: event.title,
       occurrenceDate,
     });
     return { event, excepted };
