@@ -1,5 +1,21 @@
 # Tool reference
 
+## Overview
+
+| Tool | What it does |
+| --- | --- |
+| `reminders_read`, `reminders_lists_read` | Find reminders; show lists |
+| `reminders_write`, `reminders_subtasks_write`, `reminders_lists_write` | Create and change reminders, checklists and lists |
+| `reminders_delete`, `reminders_lists_delete` | Delete a reminder, or a list with its reminders |
+| `calendar_read`, `calendar_calendars_read` | Find events; show calendars |
+| `calendar_write` | Create and change events |
+| `calendar_invite` | Invite people to an event |
+| `calendar_delete` | Delete an event, one occurrence or a series |
+
+You can safely allow the `_read` tools in your client. Keep the client's own question for `_delete` and `calendar_invite`.
+
+## Actions and fields
+
 Service-scoped tools mirror Apple Reminders and Calendar domains. Tools with more than one operation take an `action` field (the MCP client introspects the full Zod schema; only actions are listed here). Date fields accept `YYYY-MM-DD`, `YYYY-MM-DD HH:mm:ss` (local time), or ISO 8601 with timezone.
 
 | Tool | Actions | Notes |

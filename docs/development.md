@@ -1,5 +1,21 @@
 # Development
 
+The server is written in TypeScript and runs on Node.js. It starts a small Swift program, `bin/event`, for every read and write in Reminders and Calendar through Apple's EventKit. [CLAUDE.md](../CLAUDE.md) describes the code structure, and [the design documents](designs/README.md) explain the decisions behind version 2.
+
+## Build from source
+
+You need macOS 14 or later, Node.js 20 or later, pnpm, and the Xcode Command Line Tools with Swift 6.3 or later.
+
+```bash
+git clone --recurse-submodules https://github.com/DawidAdamski/mcp-server-apple-events.git
+cd mcp-server-apple-events
+pnpm install && pnpm build
+```
+
+Then use `dist/index.js` of the clone in your client.
+
+## Commands
+
 ```bash
 pnpm install        # postinstall builds bin/event from vendor/event on macOS
 pnpm build          # TypeScript + vendored event CLI
