@@ -12,7 +12,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { handleToolCall, TOOLS } from '../tools/index.js';
 import type { ServerConfig } from '../types/index.js';
-import { askWithForm } from './approval.js';
+import { askForApproval } from './approval.js';
 import {
   buildPromptResponse,
   getPromptDefinition,
@@ -39,7 +39,7 @@ export function registerHandlers(
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
     handleToolCall(request.params.name, request.params.arguments, {
       policy,
-      approve: (text) => askWithForm(server, text, extra),
+      approve: (text) => askForApproval(server, text, extra),
       signal: extra.signal,
     }),
   );

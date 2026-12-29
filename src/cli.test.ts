@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 describe('built CLI', () => {
   it.each([
@@ -48,7 +49,14 @@ describe('built CLI', () => {
       ],
       stderr: 'pipe',
     });
-    const client = new Client({ name: 'cli-test', version: '1' });
+    // Without form support the server would open a real dialog.
+    const client = new Client(
+      { name: 'cli-test', version: '1' },
+      { capabilities: { elicitation: { form: {} } } },
+    );
+    client.setRequestHandler(ElicitRequestSchema, async () => ({
+      action: 'decline',
+    }));
     let diagnostic = '';
     transport.stderr?.on('data', (data: Buffer) => {
       diagnostic += data.toString();
@@ -76,7 +84,7 @@ describe('built CLI', () => {
       );
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result)).toContain(
-        required ? 'cannot ask for it' : 'title',
+        required ? 'did not approve' : 'title',
       );
       expect(diagnostic.includes('write confirmation is disabled')).toBe(
         !required,

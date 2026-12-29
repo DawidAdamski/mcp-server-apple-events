@@ -13,7 +13,10 @@ import * as handlers from '../tools/handlers/index.js';
 import type { ServerConfig } from '../types/index.js';
 import { getRepositories } from '../utils/repositoryFactory.js';
 import { APPROVAL_TIMEOUT_MS, MAX_FORM_LENGTH } from './approval.js';
+import { askWithDialog } from './nativeDialog.js';
 import { createServer } from './server.js';
+
+jest.mock('./nativeDialog.js', () => ({ askWithDialog: jest.fn() }));
 
 jest.mock('../utils/repositoryFactory.js', () => ({
   getRepositories: jest.fn(),
@@ -76,6 +79,9 @@ describe('write confirmation over MCP', () => {
     createServer({ name: 'test', version: '1.0.0', ...config });
   let testServer: ReturnType<typeof server>;
   let client: Client;
+  const realPlatform = process.platform;
+  const setPlatform = (value: NodeJS.Platform) =>
+    Object.defineProperty(process, 'platform', { value });
   let confirm: jest.Mock<Promise<ElicitResult>, []>;
 
   async function connect(
@@ -97,6 +103,8 @@ describe('write confirmation over MCP', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    setPlatform('darwin');
+    jest.mocked(askWithDialog).mockResolvedValue('unavailable');
     confirm = jest.fn().mockResolvedValue({ action: 'decline' });
     for (const handler of Object.values(handlers).filter(jest.isMockFunction))
       handler.mockResolvedValue(success);
@@ -116,6 +124,8 @@ describe('write confirmation over MCP', () => {
   });
 
   afterEach(async () => {
+    setPlatform(realPlatform);
+    delete process.env.EVENT_BACKEND_MODE;
     await client.close();
     await testServer.close();
   });
@@ -223,8 +233,8 @@ describe('write confirmation over MCP', () => {
     { action: 'decline' },
     { action: 'cancel' },
     { action: 'accept' },
-    { action: 'accept', content: { confirm: false } },
-    { action: 'accept', content: { confirm: 'true' } },
+    { action: 'accept', content: { decision: 'Do not approve' } },
+    { action: 'accept', content: { decision: 'approve' } },
   ])('rejects an invitation without affirmative confirmation: %j', async (response) => {
     await connect();
     confirm.mockResolvedValue(response);
@@ -268,7 +278,7 @@ describe('write confirmation over MCP', () => {
     const rejected = expect(pending).rejects.toThrow();
     await elicited;
     await client.close();
-    approve({ action: 'accept', content: { confirm: true } });
+    approve({ action: 'accept', content: { decision: 'Approve' } });
     await rejected;
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(handlers.handleDeleteReminder).not.toHaveBeenCalled();
@@ -281,7 +291,7 @@ describe('write confirmation over MCP', () => {
       abort.abort();
       // Let the cancellation notification reach the server before a late approval.
       await new Promise<void>((resolve) => setImmediate(resolve));
-      return { action: 'accept', content: { confirm: true } };
+      return { action: 'accept', content: { decision: 'Approve' } };
     });
     await expect(
       client.callTool(
@@ -307,8 +317,8 @@ describe('write confirmation over MCP', () => {
       expect(elicitation.params).toMatchObject({
         mode: 'form',
         requestedSchema: {
-          properties: { confirm: { type: 'boolean', default: false } },
-          required: ['confirm'],
+          properties: { decision: { enum: ['Approve', 'Do not approve'] } },
+          required: ['decision'],
         },
       });
       const message = elicitation.params.message;
@@ -318,7 +328,7 @@ describe('write confirmation over MCP', () => {
     });
     confirm.mockResolvedValueOnce({
       action: 'accept',
-      content: { confirm: true },
+      content: { decision: 'Approve' },
     });
     const approved = await client.callTool(request);
     expect(approved.isError).toBe(false);
@@ -337,13 +347,13 @@ describe('write confirmation over MCP', () => {
   const text = async (result: ReturnType<typeof deleteOne>) =>
     ((await result).content as { text: string }[])[0]?.text;
 
-  it('waits 300 seconds for an answer', async () => {
+  it('stops waiting before Claude Desktop cancels the call', async () => {
     await connect();
     const elicit = jest
       .spyOn(testServer, 'elicitInput')
       .mockRejectedValue(new McpError(ErrorCode.RequestTimeout, 'timeout'));
     expect(await text(deleteOne())).toMatch(/^No answer/);
-    expect(APPROVAL_TIMEOUT_MS).toBe(300_000);
+    expect(APPROVAL_TIMEOUT_MS).toBeLessThan(180_000);
     expect(elicit.mock.calls[0]?.[1]).toMatchObject({
       timeout: APPROVAL_TIMEOUT_MS,
     });
@@ -354,14 +364,32 @@ describe('write confirmation over MCP', () => {
     await connect();
     confirm.mockResolvedValue({
       action: 'accept',
-      content: { confirm: 'yes' },
+      content: { decision: 'yes' },
     });
     expect(await text(deleteOne())).toMatch(/^The user did not approve/);
   });
 
-  it('says that the app cannot ask', async () => {
+  it('uses the dialog only when the app has no forms', async () => {
+    await connect(false);
+    jest.mocked(askWithDialog).mockResolvedValue('approved');
+    expect((await deleteOne()).isError).toBe(false);
+    expect(askWithDialog).toHaveBeenCalledWith(
+      expect.stringContaining('Delete the reminder "Private"'),
+      { signal: expect.any(AbortSignal), timeoutMs: APPROVAL_TIMEOUT_MS },
+    );
+    await client.close();
+    await connect();
+    await deleteOne();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(askWithDialog).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['linux', 'network'])('has no dialog on %s', async (where) => {
+    if (where === 'linux') setPlatform('linux');
+    else process.env.EVENT_BACKEND_MODE = 'network';
     await connect(false);
     expect(await text(deleteOne())).toContain('this app cannot ask for it');
+    expect(askWithDialog).not.toHaveBeenCalled();
   });
 
   it('refuses a question that is too long instead of cutting it', async () => {
