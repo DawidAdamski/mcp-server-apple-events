@@ -31,3 +31,9 @@ A label can be used once. Results go to `evals/results/`, which Git ignores.
 A comparison marks tasks as suspect. That is not yet a regression, because model
 output varies. Run each suspect task with `--trials 10` on both versions. The
 regression is confirmed if the new version passes at least three times fewer.
+
+## Baseline
+
+`baseline.json` was measured on the 1.x tool surface. Every trial passed (42 of
+42). These tasks can therefore show a loss or a change in size, but not a gain
+in accuracy.
