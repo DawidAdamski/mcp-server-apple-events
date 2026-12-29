@@ -84,10 +84,7 @@ export const handleInviteCalendarAttendees = async (
       args,
       InviteCalendarAttendeesSchema,
     );
-    const { event } = await getRepositories().calendar.addAttendees(
-      id,
-      attendees,
-    );
+    const event = await getRepositories().calendar.addAttendees(id, attendees);
     return createStructuredToolResult('Invited calendar attendees.', [
       { id, title: event.title, invited: attendees },
     ]);

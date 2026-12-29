@@ -94,13 +94,23 @@ describe('findCollectionHref', () => {
   it('does not match a different calendar with a similar name', async () => {
     wire([{ href: '/123/calendars/aaa/', name: 'Work' }]);
     await expect(findCollectionHref(CREDS, 'Work / Projects')).rejects.toThrow(
-      /No CalDAV collection/i,
+      /no calendar with the name/,
     );
   });
 
-  it('reports clearly when the calendar does not exist', async () => {
+  it('leaves the calendar name out of the error', async () => {
     wire([{ href: '/123/calendars/aaa/', name: 'Medical' }]);
-    await expect(findCollectionHref(CREDS, 'Nope')).rejects.toThrow(/"Nope"/);
+    await expect(findCollectionHref(CREDS, 'Nope')).rejects.not.toThrow(/Nope/);
+  });
+
+  it('refuses to choose between calendars with the same name', async () => {
+    wire([
+      { href: '/123/calendars/aaa/', name: 'Home' },
+      { href: '/123/calendars/bbb/', name: 'Home' },
+    ]);
+    await expect(findCollectionHref(CREDS, 'Home')).rejects.toThrow(
+      /Several iCloud calendars.*Nothing was changed/,
+    );
   });
 });
 
@@ -168,6 +178,24 @@ describe('exceptOccurrenceViaCalDav', () => {
     });
     const put = mockRequest.mock.calls.find((c) => c[0] === 'PUT');
     expect(put?.[3]?.scheduleTag).toBe('"s1"');
+  });
+
+  it.each([
+    ['../work/VICTIM', '/123/calendars/bbb/..%2Fwork%2FVICTIM.ics'],
+    ['x?y#z', '/123/calendars/bbb/x%3Fy%23z.ics'],
+  ])('keeps the UID %s inside the calendar, and writes nothing when the event differs', async (uid, path) => {
+    wireAll();
+    await expect(
+      exceptOccurrenceViaCalDav({
+        credentials: CREDS,
+        calendarName: 'Cal',
+        uid,
+        occurrenceDate: '2026-09-21T09:00:00',
+      }),
+    ).rejects.toThrow(/another event than the approved one/);
+    const get = mockRequest.mock.lastCall;
+    expect(get?.[0]).toBe('GET');
+    expect(new URL(get?.[1] ?? '').pathname).toBe(path);
   });
 
   it('does not PUT a resource rejected by calendar complexity limits', async () => {

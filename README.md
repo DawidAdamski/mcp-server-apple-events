@@ -20,10 +20,10 @@ It works with every account that you use in Reminders and Calendar, such as iClo
 
 ## Is it safe?
 
-- **It asks first.** Before it deletes something or sends an invitation, you see a question with the name of the item. Without your approval nothing happens. You can [choose when it asks](docs/approving-changes.md).
+- **It asks first.** Before it deletes a reminder, a list or an event, or sends an invitation, you see a question with the name of the item. Without your approval nothing happens. Smaller changes, such as new reminders or edited notes, run without a question. You can [make it ask every time](docs/approving-changes.md).
 - **It runs on your Mac.** The project has no server of its own and collects no data. What Claude reads becomes part of your conversation, so it goes to the company that runs your AI app.
 - **You give the permission.** macOS asks whether to allow access to Reminders and Calendar. You can take it back at any time in System Settings.
-- **Be careful with invitations and shared lists.** Other people can write text in them that tries to give Claude instructions. Read the question before you approve it.
+- **Be careful with invitations and shared lists.** Other people can write text in them that tries to give Claude instructions, for example to copy your plans into a list that they can read. Read the question before you approve it. If you share lists or calendars with people you do not fully trust, [turn on questions for every change](docs/approving-changes.md).
 
 ## Install
 

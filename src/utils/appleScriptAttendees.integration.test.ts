@@ -1,39 +1,27 @@
 /**
- * appleScriptAttendees.integration.test.ts
- *
- * Drives the real Calendar.app. Gated on APPLESCRIPT_E2E=1 because it requires
- * a GUI session and a TCC Automation grant, and because adding an attendee to a
- * real event causes iCloud to send a real invitation. The repo's existing
- * src/e2e.test.ts is ungated and hits real EventKit on every `pnpm test`; that
- * precedent is deliberately not extended to anything that sends mail.
- *
- * Expects two events titled ZZ-AS-INTEG-DELETE-ME on 2026-10-03 in "Calendar".
+ * Drives the real Calendar app, so it needs a logged-in session and the macOS
+ * Automation permission. It runs with APPLESCRIPT_E2E=1 only, and it names an
+ * event that does not exist, so nobody gets an invitation.
  */
 
 import {
-  AmbiguousEventError,
   addAttendeesToEvent,
   EventNotFoundError,
 } from './appleScriptAttendees.js';
 
-const live = process.env.APPLESCRIPT_E2E === '1' ? describe : describe.skip;
+const live = process.env.APPLESCRIPT_E2E === '1' ? it : it.skip;
 
-live('live Calendar.app', () => {
-  const base = {
-    calendarName: 'Calendar',
-    date: '2026-10-03',
-    attendees: [{ email: 'sam.gobrail@upstage.ai', name: 'Sam Gobrail' }],
-  };
-
-  it('refuses to guess when two events share a title and date', async () => {
+live(
+  'reports an event that Calendar does not have',
+  async () => {
     await expect(
-      addAttendeesToEvent({ ...base, summary: 'ZZ-AS-INTEG-DELETE-ME' }),
-    ).rejects.toBeInstanceOf(AmbiguousEventError);
-  }, 30000);
-
-  it('reports not-found for a title that does not exist', async () => {
-    await expect(
-      addAttendeesToEvent({ ...base, summary: 'ZZ-NO-SUCH-EVENT-XYZ' }),
+      addAttendeesToEvent({
+        calendarName: process.env.APPLESCRIPT_E2E_CALENDAR ?? 'Calendar',
+        uid: 'MCP-TEST-NO-SUCH-UID',
+        title: 'MCP test',
+        emails: ['nobody@example.com'],
+      }),
     ).rejects.toBeInstanceOf(EventNotFoundError);
-  }, 30000);
-});
+  },
+  30000,
+);

@@ -322,7 +322,7 @@ export class MemoryCalendar {
   async addAttendees(id, emails) {
     const event = await this.findEventById(id);
     this.invitations.push({ id, emails: [...emails] });
-    return { event, updated: 1 };
+    return event;
   }
 
   async checkExceptOccurrence() {

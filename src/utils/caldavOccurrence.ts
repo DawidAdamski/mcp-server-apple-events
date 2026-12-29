@@ -14,6 +14,7 @@ import {
   CalDavError,
   request,
 } from './caldavClient.js';
+import { outcomeText } from './errorHandling.js';
 import { exceptOccurrence, serialize, unfold } from './icalendar.js';
 
 const ROOT = 'https://caldav.icloud.com';
@@ -99,12 +100,23 @@ export const findCollectionHref = async (
     '1',
   );
 
-  for (const block of responses(listBody)) {
-    const name = tagValue(block, 'displayname');
-    const href = tagValue(block, 'href');
-    if (name === calendarName && href) return absolute(href, homeUrl);
+  const hrefs = responses(listBody)
+    .filter((block) => tagValue(block, 'displayname') === calendarName)
+    .map((block) => tagValue(block, 'href'))
+    .filter((href) => href !== undefined);
+  // The name is left out, because another person can choose it.
+  if (hrefs.length > 1) {
+    throw new CalDavError(
+      `Several iCloud calendars have the name of this calendar. Rename one first. ${outcomeText(false)}`,
+    );
   }
-  throw new CalDavError(`No CalDAV collection found named "${calendarName}".`);
+  const [href] = hrefs;
+  if (!href) {
+    throw new CalDavError(
+      `iCloud has no calendar with the name of this calendar. ${outcomeText(false)}`,
+    );
+  }
+  return absolute(href, homeUrl);
 };
 
 /**
@@ -142,14 +154,21 @@ export const exceptOccurrenceViaCalDav = async (
     input.credentials,
     input.calendarName,
   );
-  const href = `${collection.replace(/\/$/, '')}/${input.uid}.ics`;
+  // The organizer chooses the UID. Unencoded, "../" could leave the calendar.
+  const href = `${collection.replace(/\/$/, '')}/${encodeURIComponent(input.uid)}.ics`;
 
   const current = await request('GET', href, input.credentials);
   const etag = current.headers.get('etag') ?? undefined;
   const scheduleTag = current.headers.get('schedule-tag') ?? undefined;
 
+  const lines = unfold(current.body);
+  if (!lines.includes(`UID:${input.uid}`)) {
+    throw new CalDavError(
+      `iCloud returned another event than the approved one. ${outcomeText(false)}`,
+    );
+  }
   const stamp = toICalStamp(input.occurrenceDate);
-  const updated = exceptOccurrence(unfold(current.body), stamp);
+  const updated = exceptOccurrence(lines, stamp);
 
   await request('PUT', href, input.credentials, {
     body: serialize(updated),

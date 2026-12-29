@@ -126,7 +126,7 @@ const calendar = {
   createEvent: jest.fn(async () => events[0]),
   updateEvent: jest.fn(async (_data: object) => events[1]),
   deleteEvent: jest.fn(),
-  addAttendees: jest.fn(async () => ({ event: events[1], updated: 1 })),
+  addAttendees: jest.fn(async () => events[1]),
   exceptOccurrence: jest.fn(async () => ({ event: events[1], excepted: 'x' })),
 };
 

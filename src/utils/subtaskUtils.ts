@@ -63,9 +63,9 @@ function findSubtaskSection(notes: string) {
 }
 
 // Regex to match individual subtask lines: [ ] {id} title or [x] {id} title.
-// `\s*` at the end absorbs a trailing `\r` left behind when a CRLF-terminated
-// block is split on `\n`.
-const SUBTASK_LINE_REGEX = /^\[([ x])\]\s*\{([a-f0-9]+)\}\s*(.+?)\s*$/;
+// The title starts with a visible character and takes the rest, so long runs of
+// spaces in notes from other people cannot slow the match down.
+const SUBTASK_LINE_REGEX = /^\[([ x])\]\s*\{([a-f0-9]+)\}\s*(\S.*)$/s;
 
 /**
  * Generates a short unique ID (8 hex characters)

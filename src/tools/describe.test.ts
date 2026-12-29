@@ -90,7 +90,7 @@ describe('reminders', () => {
     item({ title: 'A" from the list “B”\r\nC\u202ED\u200BE' });
     expect((await describeReminderDelete({ id: 'r1' })).text).toBe(
       ask(
-        'Delete the reminder "A\' from the list \'B\' C D\uFFFDE" from the list "Dom"?',
+        'Delete the reminder "A\' from the list \'B\' ↵ C D\uFFFDE" from the list "Dom"?',
       ),
     );
   });
@@ -173,6 +173,17 @@ describe('event deletion', () => {
   });
 });
 
+it('says that others can get a cancellation', async () => {
+  calendar.checkDeleteEvent.mockResolvedValue(
+    event({ attendees: [attendee(true), attendee()] }),
+  );
+  expect((await describeEventDelete({ id: 'e1' })).text).toBe(
+    ask(
+      'Delete the event "Dentysta" on 2026-01-31 10:00 from the calendar "Prywatne"? It has 1 other attendee, who can get a cancellation.',
+    ),
+  );
+});
+
 describe('invitations', () => {
   const args = { id: 'e1', attendees: ['anna@example.com', 'jan@example.com'] };
 
@@ -187,7 +198,7 @@ describe('invitations', () => {
     );
     expect((await describeInvite(args)).text).toBe(
       ask(
-        'Invite anna@example.com, jan@example.com to "Warsztat" on 2026-01-31 10:00? They will see:\nnotes: "Line 1\nLine \'2\'"\nlocation: "Sala 3"\nurl: "https://example.com"',
+        'Invite anna@example.com, jan@example.com to "Warsztat" on 2026-01-31 10:00? They will see:\nnotes: "Line 1 ↵ Line \'2\'"\nlocation: "Sala 3"\nurl: "https://example.com"\n\nInvited: anna@example.com, jan@example.com',
       ),
     );
   });
@@ -233,7 +244,7 @@ describe('event updates', () => {
     expect(result.hasAttendees).toBe(true);
     expect(result.text).toBe(
       ask(
-        'Change "Dentysta" on 2026-01-31 10:00? It has 2 other attendees. New values:\nnotes: "x\ny"\nurl: (removed)\nalarms: [5,10]',
+        'Change "Dentysta" on 2026-01-31 10:00? It has 2 other attendees. New values:\nnotes: "x ↵ y"\nurl: (removed)\nalarms: [5,10]',
       ),
     );
   });
@@ -272,7 +283,7 @@ describe('any other write', () => {
     });
     expect(text).toBe(
       ask(
-        `Run reminders_write with these values?\naction: "create"\ntitle: "a' id: 'b${'x'.repeat(200)}"\nisCompleted: true\nlocationTrigger: {"title":"Dom'","latitude":1}\ntags: ["a b"]`,
+        `Run reminders_write with these values?\naction: "create"\ntitle: "a' ↵ id: 'b${'x'.repeat(200)}"\nisCompleted: true\nlocationTrigger: {"title":"Dom'","latitude":1}\ntags: ["a b"]`,
       ),
     );
     expect(key).toBe(text);

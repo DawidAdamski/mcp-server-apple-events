@@ -1,9 +1,6 @@
 /**
  * calendarRepositoryAttendees.test.ts
- *
- * Attendee writes take a different route than every other field — Calendar.app
- * scripting rather than the `event` CLI — so the contract worth pinning is the
- * translation: an id-addressed request becomes a title-and-date lookup.
+ * The approved event and the event in Calendar must be the same one.
  */
 
 import { addAttendeesToEvent } from './appleScriptAttendees.js';
@@ -35,70 +32,43 @@ beforeEach(() => {
 });
 
 describe('calendarRepository.addAttendees', () => {
-  it('resolves the event by id, then addresses Calendar.app by title and date', async () => {
+  it('names the event in Calendar by its UID', async () => {
     mockCli.mockResolvedValue(EVENT as never);
-    mockApple.mockResolvedValue({ updated: 1 });
 
-    await calendarRepository.addAttendees('CAL:EVT', ['a@b.com']);
+    await expect(
+      calendarRepository.addAttendees('CAL:EVT', ['a@b.com', 'c@d.com']),
+    ).resolves.toMatchObject({ title: EVENT.title });
 
-    expect(mockCli).toHaveBeenCalledWith([
-      'calendar',
-      'get',
-      '--id=CAL:EVT',
-      '--json',
+    expect(mockCli.mock.calls).toEqual([
+      [['calendar', 'get', '--id=CAL:EVT', '--json']],
     ]);
     expect(mockApple).toHaveBeenCalledWith({
       calendarName: 'Work / Projects',
-      summary: 'MKTG 300 — Class 1',
-      date: '2026-08-31',
-      attendees: [{ email: 'a@b.com' }],
+      uid: 'EVT',
+      title: 'MKTG 300 — Class 1',
+      emails: ['a@b.com', 'c@d.com'],
     });
   });
 
-  it('passes the date as a bare day, not the full timestamp', async () => {
-    mockCli.mockResolvedValue(EVENT as never);
-    mockApple.mockResolvedValue({ updated: 1 });
-    await calendarRepository.addAttendees('CAL:EVT', ['a@b.com']);
-    expect(mockApple.mock.calls[0]?.[0].date).toBe('2026-08-31');
+  it('keeps a colon in the UID, so that it cannot name another event', async () => {
+    mockCli.mockResolvedValue({ ...EVENT, id: 'CAL:x:VICTIM' } as never);
+    await calendarRepository.addAttendees('CAL:x:VICTIM', ['a@b.com']);
+    expect(mockApple.mock.calls[0]?.[0].uid).toBe('x:VICTIM');
   });
 
-  it('forwards every address', async () => {
-    mockCli.mockResolvedValue(EVENT as never);
-    mockApple.mockResolvedValue({ updated: 1 });
-    await calendarRepository.addAttendees('CAL:EVT', ['a@b.com', 'c@d.com']);
-    expect(mockApple.mock.calls[0]?.[0].attendees).toEqual([
-      { email: 'a@b.com' },
-      { email: 'c@d.com' },
-    ]);
+  it('invites nobody when the id holds no UID', async () => {
+    mockCli.mockResolvedValue({ ...EVENT, id: 'local' } as never);
+    await expect(
+      calendarRepository.addAttendees('local', ['a@b.com']),
+    ).rejects.toThrow(/Nothing was changed/);
+    expect(mockApple).not.toHaveBeenCalled();
   });
 
-  it('returns the resolved event alongside the count', async () => {
-    mockCli.mockResolvedValue(EVENT as never);
-    mockApple.mockResolvedValue({ updated: 1 });
-    const result = await calendarRepository.addAttendees('CAL:EVT', [
-      'a@b.com',
-    ]);
-    expect(result.event.title).toBe('MKTG 300 — Class 1');
-    expect(result.updated).toBe(1);
-  });
-
-  it('never issues a CLI write for an attendee-only change', async () => {
-    mockCli.mockResolvedValue(EVENT as never);
-    mockApple.mockResolvedValue({ updated: 1 });
-    await calendarRepository.addAttendees('CAL:EVT', ['a@b.com']);
-    const writes = mockCli.mock.calls.filter(
-      (call) => (call[0] as string[])[1] === 'update',
-    );
-    expect(writes).toHaveLength(0);
-  });
-
-  it('propagates a not-found event rather than inventing a target', async () => {
-    mockCli.mockRejectedValue(
-      new Error("Not found: Event with ID 'CAL:MISSING' not found"),
-    );
+  it('invites nobody when the event is not found', async () => {
+    mockCli.mockRejectedValue(new Error('Not found'));
     await expect(
       calendarRepository.addAttendees('CAL:MISSING', ['a@b.com']),
-    ).rejects.toThrow(/not found/i);
+    ).rejects.toThrow('Not found');
     expect(mockApple).not.toHaveBeenCalled();
   });
 });

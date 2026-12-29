@@ -20,7 +20,9 @@ For example, to approve every change:
 
 The policy is fixed at startup. Tool arguments, stored content and environment variables cannot change it. The old `--require-write-confirmation` flag stops the server with an error; use `--confirm all`.
 
-The question names the item and shows what other people will receive. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms.
+**Use `all` if you share lists or calendars with people you do not fully trust.** With the other policies, new and edited items need no approval, and a new item in a shared list or calendar is visible to everyone who shares it. macOS does not tell the server which lists are shared, so it cannot ask only for those.
+
+The question names the item, shows what guests will receive, and says when a deletion can send a cancellation. The sign ↵ marks a line break in stored text. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms.
 
 | Client (tested December 2026) | Question | Longest tool call |
 | --- | --- | --- |

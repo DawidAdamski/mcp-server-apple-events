@@ -23,17 +23,19 @@ const BLANKED = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 // Joiners stay because emoji and some scripts need them.
 const INVISIBLE = /(?![\u200C\u200D])\p{Cf}/gu;
 
-/** Makes a string safe to show inside double quotation marks. */
-function clean(value: string, keepLineBreaks = false): string {
+/**
+ * Makes a string safe to show inside double quotation marks. Line breaks
+ * become a sign, so that stored text cannot look like a line of the question.
+ */
+function clean(value: string): string {
   return value
-    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
+    .replace(/\r\n?|[\n\u2028\u2029]/g, ' ↵ ')
     .replace(DOUBLE_QUOTES, "'")
-    .replace(BLANKED, (c) => (keepLineBreaks && c === '\n' ? c : ' '))
+    .replace(BLANKED, ' ')
     .replace(INVISIBLE, '\uFFFD');
 }
 
-const quote = (value: string, keepLineBreaks = false): string =>
-  `"${clean(value, keepLineBreaks)}"`;
+const quote = (value: string): string => `"${clean(value)}"`;
 
 /** A quoted item name, cut when long. Never use it for text others receive. */
 function quoteName(value: string): string {
@@ -43,11 +45,9 @@ function quoteName(value: string): string {
     : `"${characters.join('')}"`;
 }
 
-function showValue(name: string, value: unknown): string {
+function showValue(value: unknown): string {
   if (value === null) return '(removed)';
-  if (typeof value === 'string') {
-    return quote(value, name === 'notes');
-  }
+  if (typeof value === 'string') return quote(value);
   return JSON.stringify(value, (_key, inner) =>
     typeof inner === 'string' ? clean(inner) : inner,
   );
@@ -57,7 +57,7 @@ function showValue(name: string, value: unknown): string {
 const showValues = (values: object): string =>
   Object.entries(values)
     .filter(([, value]) => value !== undefined)
-    .map(([name, value]) => `\n${name}: ${showValue(name, value)}`)
+    .map(([name, value]) => `\n${name}: ${showValue(value)}`)
     .join('');
 
 const question = (
@@ -80,6 +80,8 @@ const when = (event: CalendarEvent): string =>
     : `on ${startOf(event)}`;
 const count = (n: number, noun: string): string =>
   `${n} ${noun}${n === 1 ? '' : 's'}`;
+const countOthers = (event: CalendarEvent): number =>
+  (event.attendees ?? []).filter((a) => !a.isCurrentUser).length;
 
 export async function describeReminderDelete(args: {
   id: string;
@@ -132,6 +134,10 @@ export async function describeEventDelete(args: {
   } else {
     text = `Delete only the first occurrence, ${startOf(event)}, of the repeating event ${name}?`;
   }
+  const others = countOthers(event);
+  if (others > 0) {
+    text += ` It has ${count(others, 'other attendee')}, who can get a cancellation.`;
+  }
   return question(text, [
     event.id,
     event.title,
@@ -148,9 +154,10 @@ export async function describeInvite(args: {
   const { id, title, startDate, notes, location, url } = event;
   const details = showValues({ notes, location, url });
   const guests = args.attendees.map((email) => clean(email)).join(', ');
-  // Guests receive the title too, so it is not cut.
+  // Guests receive the title too, so it is not cut. Long details can move the
+  // first line out of view, so the guests appear again at the end.
   return question(
-    `Invite ${guests} to ${quote(title)} ${when(event)}?${details && ` They will see:${details}`}`,
+    `Invite ${guests} to ${quote(title)} ${when(event)}?${details && ` They will see:${details}\n\nInvited: ${guests}`}`,
     [id, title, startDate, notes, location, url],
   );
 }
@@ -159,7 +166,7 @@ export async function describeEventUpdate(
   args: { id: string } & Record<string, unknown>,
 ): Promise<Description> {
   const event = await getRepositories().calendar.findEventById(args.id);
-  const others = (event.attendees ?? []).filter((a) => !a.isCurrentUser).length;
+  const others = countOthers(event);
   if (others === 0) {
     return {
       ...describeValues('calendar_write', 'update', args),

@@ -61,7 +61,8 @@ enum ReminderCommands {
     return try Access.reminders.withStore { store in
       let reminder = EKReminder(eventStore: store)
       if let name = arguments[.list] {
-        reminder.calendar = try store.reminderLists(named: name)[0]
+        reminder.calendar = try store.reminderLists(named: name)
+          .choose(preferring: store.defaultCalendarForNewReminders())
       } else {
         reminder.calendar = try store.defaultReminderList()
       }

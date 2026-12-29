@@ -49,7 +49,8 @@ enum CalendarCommands {
     return try Access.calendars.withStore { store in
       let event = EKEvent(eventStore: store)
       if let name = arguments[.calendar] {
-        event.calendar = try store.eventCalendars(named: name)[0]
+        event.calendar = try store.eventCalendars(named: name)
+          .choose(preferring: store.defaultCalendarForNewEvents)
       } else {
         event.calendar = store.defaultCalendarForNewEvents
       }

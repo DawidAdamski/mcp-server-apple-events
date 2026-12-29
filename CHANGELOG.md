@@ -41,6 +41,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Error results no longer contain raw process output, which could include private text. With `NODE_ENV=development` or `DEBUG`, the server writes it to stderr.
 - Repair the pnpm `onlyBuiltDependencies` list, which held single characters.
 
+### Security
+
+- An invitation goes to the approved event only. The server found the event in Calendar by calendar name, title and day, so another event with the same title could be chosen, for example when the approved one was in another time zone. It now uses the identifier and passes every value to AppleScript as an argument.
+- A new event or reminder is refused when several calendars or lists have the given name and none is your default. Before, the first one was used, which could be a calendar shared by another person.
+- Deleting one occurrence checks that iCloud returned the approved event, and an identifier chosen by the organizer cannot point outside its calendar.
+- Notes with very long runs of spaces can no longer stop the server for minutes.
+- In questions, line breaks in stored text appear as ↵, so the text cannot look like a part of the question. An invitation shows the guests again at the end, and a deletion says when others can get a cancellation.
+- A release contains its dependencies in the tested versions. npm downloads nothing else.
+
 ### Added
 
 - A version tag builds the package on macOS and publishes it as a GitHub release.

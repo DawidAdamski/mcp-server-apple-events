@@ -983,10 +983,7 @@ describe('Tool Handlers', () => {
         calendar: 'Work',
         isAllDay: false,
       };
-      mockCalendarRepository.addAttendees.mockResolvedValue({
-        event: invitedEvent,
-        updated: 1,
-      });
+      mockCalendarRepository.addAttendees.mockResolvedValue(invitedEvent);
 
       const result = await handleInviteCalendarAttendees({
         id: invitedEvent.id,

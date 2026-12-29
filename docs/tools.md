@@ -103,7 +103,7 @@ Example calls:
 - **Ranges.** Reads use only the date part of `startDate` and `endDate`. `reminders_read` excludes the end day. `calendar_read` includes it, unless the value is exactly midnight, such as `2026-02-01 00:00:00`.
 - **Repeat rules.** `frequency` and day names are case-insensitive, and days accept three-letter names such as `Mon`.
 - **Reminder `url`.** The Reminders app does not show this field in the note. Other EventKit clients can read it.
-- **Calendars with the same name.** `calendar_calendars_read` returns a `source`, such as the account name, that tells them apart.
+- **Calendars with the same name.** `calendar_calendars_read` returns a `source`, such as the account name, that tells them apart. A new event or reminder goes to your default calendar or list if it is one of them. Otherwise the call is refused, because one of them can belong to another person.
 
 ## Attendees and single occurrences
 
@@ -113,7 +113,7 @@ These two parameters are the only writes that do not go through the `event` CLI,
 
 - Requires an **Automation** grant: the first call prompts, and the entry appears under `System Settings > Privacy & Security > Automation`. Needs a GUI session, so it does not work headless.
 - Attendees must be updated **alone**. They travel through Calendar.app while every other field travels through EventKit, and the two share no concurrency token — a combined update has no safe ordering, so it is refused. Issue two calls.
-- Two events sharing a title and a start date are **refused, not guessed between**. Calendar.app can only be queried by title and date, and writing to the wrong one would send a real invitation for it.
+- The server finds the event in Calendar by its identifier and checks the title again. If Calendar does not have it, or two calendars with the same name both hold it, nobody is invited.
 
 **`occurrenceDate` (`calendar_delete`)** — excepts one occurrence of a recurring series. Every occurrence shares one EventKit identifier, so `span: "this-event"` can only remove the first one. If the first one was already edited or deleted, the call is refused. With `occurrenceDate` the delete goes over CalDAV, which can address any occurrence.
 

@@ -102,8 +102,7 @@ export function stripTags(notes: string | null | undefined): string {
     .join('')
     .replace(BARE_TAG_REGEX, '')
     .replace(/[ \t]{2,}/g, ' ') // Collapse multiple spaces
-    .replace(/^\s+/, '') // Trim leading whitespace
-    .replace(/\s+$/, '') // Trim trailing whitespace
+    .trim()
     .replace(/\n{3,}/g, '\n\n'); // Collapse multiple newlines
 }
 
