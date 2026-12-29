@@ -152,6 +152,7 @@ marked "none" have no description, because the name and type are enough.
 
 1. Record `JSON.stringify(TOOLS).length` without `outputSchema` in this document
    before any edit.
+   Result: 19,606 characters before, about 14,870 after.
 2. Replace the texts.
 3. Move these facts to the README: read bounds of reminders use only the date
    part; where the reminder `url` is visible; recurrence words are

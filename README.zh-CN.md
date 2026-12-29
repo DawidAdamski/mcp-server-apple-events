@@ -316,6 +316,8 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
   - 到期: 2024-03-25 18:00:00
 ```
 
+工具描述中省略的细节：读取时只使用 `startDate` 和 `endDate` 的日期部分；`reminders_read` 不含结束日，`calendar_read` 包含结束日（恰好为午夜时除外）。重复规则的 `frequency` 和星期名称不区分大小写，星期可用三个字母的缩写。同名日历可通过 `calendar_calendars_read` 返回的 `source` 区分。
+
 `url` 字段存储在原生 `url` 属性中（可通过 Reminders.app 详情视图的 "i" 图标查看），同时以结构化 `URLs:` 块追加到备注中，便于解析与多 URL 支持。URL 接受任意合法 URI scheme（`http`、`https`、`mailto`、`tel`、`obsidian`、`shortcuts` 等）；`file`、`javascript`、`data` 等危险 scheme 会被拒绝，http(s) 主机名会经过 SSRF 黑名单校验。
 
 > **只读字段**：日历重复规则、structured location、`isAllDay` 以及跨日历搬移无法通过本服务器写入——它们原样来自 Reminders.app / Calendar.app 中配置的值。提醒事项与日历事件的闹钟，以及日历事件的 `url`/`availability`，可通过 create/update 设置。完整移除字段表与替代方案见 [docs/migration-to-event-cli.md](docs/migration-to-event-cli.md)。

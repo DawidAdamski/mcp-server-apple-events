@@ -16,30 +16,24 @@ import { OUTPUT_SCHEMAS } from './outputSchemas.js';
 
 type Properties = NonNullable<Tool['inputSchema']['properties']>;
 
-const minutes = (description: string) => ({
+const described = (type: string) => (description?: string) => ({
+  type,
+  ...(description !== undefined && { description }),
+});
+const text = described('string');
+const flag = described('boolean');
+const list = (items: object) => (description: string) => ({
   type: 'array',
-  items: { type: 'integer', minimum: 0 },
+  items,
   description,
 });
-const strings = (description: string) => ({
-  type: 'array',
-  items: { type: 'string' },
-  description,
-});
-const text = (description: string) => ({ type: 'string', description });
-const flag = (description: string) => ({ type: 'boolean', description });
-const onlyTrue = (description: string) => ({
-  type: 'boolean',
-  const: true,
-  description,
-});
+const minutes = list({ type: 'integer', minimum: 0 });
+const strings = list({ type: 'string' });
+const ONLY_TRUE = { type: 'boolean', const: true };
+const PRIORITY = { type: 'string', enum: PRIORITY_NAMES };
 
-/** Fields that name the operation of a tool with several of them. */
-const action = (...values: string[]) => ({
-  type: 'string',
-  enum: values,
-  description: 'The operation to perform.',
-});
+/** Names the operation of a tool that has several. */
+const action = (...values: string[]) => ({ type: 'string', enum: values });
 
 const input = (
   properties: Properties,
@@ -50,6 +44,8 @@ const input = (
   ...(required.length ? { required } : {}),
   additionalProperties: false,
 });
+
+const READ_ID = text('Returns one full record. Send it without other fields.');
 
 // No JSON Schema defaults: a client that fills them in would send them with id.
 const PAGING_FIELDS: Properties = {
@@ -70,182 +66,167 @@ const PAGING_FIELDS: Properties = {
   },
 };
 
-const REMINDER_WRITE_FIELDS: Properties = {
-  id: text('Reminder ID (REQUIRED for update).'),
-  title: text('The title of the reminder (REQUIRED for create).'),
+const EVENT_RANGE: Properties = {
   startDate: text(
-    "Update only. Start date. 'YYYY-MM-DD' (no time) keeps it all-day; 'YYYY-MM-DD HH:mm:ss' or ISO 8601 set a time.",
+    'First day, such as "2026-01-31". If you send only one bound, the range covers 14 days.',
   ),
+  endDate: text(
+    'Last day, included, such as "2026-01-31". Send no time: midnight excludes that day. If you send only one bound, the range covers 14 days.',
+  ),
+};
+
+const RECURRENCE = {
+  type: 'object',
+  description:
+    'Sets or replaces the repeat rule. Needs a due date: send dueDate on create; an update can use the stored one. Omit to keep the current rule.',
+  properties: {
+    frequency: {
+      type: 'string',
+      pattern:
+        '^(?:[dD][aA][iI][lL][yY]|[wW][eE][eE][kK][lL][yY]|[mM][oO][nN][tT][hH][lL][yY]|[yY][eE][aA][rR][lL][yY])$',
+      description: 'daily, weekly, monthly or yearly.',
+    },
+    interval: {
+      type: 'integer',
+      minimum: 1,
+      description: 'Repeat every N periods. Default 1.',
+    },
+    endDate: text(
+      'Last day, included, such as "2026-12-31". Do not combine with occurrenceCount.',
+    ),
+    occurrenceCount: {
+      type: 'integer',
+      minimum: 1,
+      description: 'Stop after this many occurrences.',
+    },
+    daysOfWeek: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        anyOf: [
+          { type: 'string' },
+          { type: 'integer', minimum: 1, maximum: 7 },
+        ],
+      },
+      description:
+        'English day names, or 1 to 7 where Sunday is 1. Not for daily rules.',
+    },
+    daysOfMonth: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'integer', minimum: 1, maximum: 31 },
+      description: 'Monthly rules only.',
+    },
+    monthsOfYear: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'integer', minimum: 1, maximum: 12 },
+      description: 'Yearly rules only.',
+    },
+  },
+  required: ['frequency'],
+  additionalProperties: false,
+};
+
+const LOCATION_TRIGGER = {
+  type: 'object',
+  description:
+    'Alert on arriving at or leaving a place. Needs coordinates; addresses are not looked up. On update, replaces the existing location alarm.',
+  properties: {
+    title: text('Place name to show, such as "Home".'),
+    latitude: {
+      type: 'number',
+      minimum: -90,
+      maximum: 90,
+      description: 'Decimal degrees.',
+    },
+    longitude: {
+      type: 'number',
+      minimum: -180,
+      maximum: 180,
+      description: 'Decimal degrees.',
+    },
+    radius: {
+      type: 'number',
+      exclusiveMinimum: 0,
+      maximum: 100000,
+      description: 'Meters. Default 100.',
+    },
+    proximity: {
+      type: 'string',
+      enum: ['enter', 'leave'],
+      description: 'enter (default) alerts on arrival, leave on departure.',
+    },
+  },
+  required: ['title', 'latitude', 'longitude'],
+  additionalProperties: false,
+};
+
+const REMINDER_WRITE_FIELDS: Properties = {
+  id: text(),
+  title: text(),
+  startDate: text('Update only. Start date, in the same formats as dueDate.'),
   dueDate: text(
-    "Due date. Use 'YYYY-MM-DD' (no time) for an all-day reminder, which Reminders.app shows as a day without a time. For a specific time use 'YYYY-MM-DD HH:mm:ss' (local time without timezone, e.g., '2025-11-04 18:00:00'). Also supports 'YYYY-MM-DDTHH:mm:ss' or ISO 8601 with timezone (e.g., '2025-10-30T04:00:00Z'). When no timezone is specified, the time is interpreted as local time.",
+    'Due date. "2026-01-31" means all day; "2026-01-31 18:00:00" is local time. ISO 8601 with an offset also works.',
   ),
-  notes: text('Additional notes for the reminder.'),
+  notes: text(),
   url: {
     type: 'string',
     description:
-      'A URL to associate with the reminder. This sets the EventKit URL field, which Reminders.app does not show in the note; it is visible to EventKit clients and to the Shortcut the CLI can invoke.',
+      'Link stored with the reminder. The Reminders app may not show it.',
     format: 'uri',
   },
-  isCompleted: flag('Update only. Mark the reminder as completed/uncompleted.'),
-  priority: {
-    type: 'string',
-    enum: PRIORITY_NAMES,
-    description: 'Priority level.',
-  },
+  isCompleted: flag('Update only.'),
+  priority: PRIORITY,
   list: text(
-    'List name for create. On update, moves the reminder to this list. A move may give the reminder a new ID on some systems, so use the returned id afterwards.',
+    'Exact list name. On update, moves the reminder; use the returned id afterwards because it can change.',
   ),
   tags: strings(
-    'Tags to set on the reminder. Replaces any existing tags. Example: ["work", "urgent"]',
+    'Replaces all tags. Use addTags and removeTags to keep the others.',
   ),
-  addTags: strings(
-    'Update only. Tags to add. Merges with existing tags. Example: ["followup"]',
-  ),
-  removeTags: strings('Update only. Tags to remove. Example: ["urgent"]'),
-  subtasks: strings(
-    'Create only. Titles of the initial subtasks. Example: ["Buy milk", "Get eggs", "Pick up bread"]',
-  ),
-  recurrence: {
-    type: 'object',
-    description:
-      'Replace the repeat rule on create/update. A due date is required: supply dueDate on create; update can use the existing due date. Omit this object to preserve the rule. Supports one rule, with the same constraints as the event CLI.',
-    properties: {
-      frequency: {
-        type: 'string',
-        pattern:
-          '^(?:[dD][aA][iI][lL][yY]|[wW][eE][eE][kK][lL][yY]|[mM][oO][nN][tT][hH][lL][yY]|[yY][eE][aA][rR][lL][yY])$',
-        description:
-          'Repeat frequency: daily, weekly, monthly, or yearly (case-insensitive; normalized to lowercase).',
-      },
-      interval: {
-        type: 'integer',
-        minimum: 1,
-        description: 'Repeat every N periods. Defaults to 1.',
-      },
-      endDate: text(
-        'Inclusive final day, YYYY-MM-DD. Mutually exclusive with occurrenceCount.',
-      ),
-      occurrenceCount: {
-        type: 'integer',
-        minimum: 1,
-        description:
-          'Stop after N occurrences. Mutually exclusive with endDate.',
-      },
-      daysOfWeek: {
-        type: 'array',
-        minItems: 1,
-        items: {
-          anyOf: [
-            { type: 'string' },
-            { type: 'integer', minimum: 1, maximum: 7 },
-          ],
-        },
-        description:
-          'Weekdays for weekly/monthly/yearly rules. Use English names, three-letter abbreviations (case-insensitive), or 1-7 (Sunday=1).',
-      },
-      daysOfMonth: {
-        type: 'array',
-        minItems: 1,
-        items: { type: 'integer', minimum: 1, maximum: 31 },
-        description: 'Days 1-31, for monthly rules only.',
-      },
-      monthsOfYear: {
-        type: 'array',
-        minItems: 1,
-        items: { type: 'integer', minimum: 1, maximum: 12 },
-        description: 'Months 1-12, for yearly rules only.',
-      },
-    },
-    required: ['frequency'],
-    additionalProperties: false,
-  },
-  clearRecurrence: flag(
-    'Update only. Remove the repeat rule. Cannot be true when recurrence is supplied.',
-  ),
+  addTags: strings('Update only.'),
+  removeTags: strings('Update only.'),
+  subtasks: strings('Create only. Titles of the checklist items.'),
+  recurrence: RECURRENCE,
+  clearRecurrence: flag('Update only. Removes the repeat rule.'),
   alarms: minutes(
-    'Notification times, in minutes before the due date; [0] notifies at the due time. Without alarms a timed reminder does not notify. Needs a due date with a time. Create sets these alarms; update replaces all time-based alarms. An empty array removes them. An update also removes the time alarms in otherAlarms. Location alarms are not changed.',
+    'Notifications in minutes before the due time; [0] is at the due time. Needs a dueDate with a time. An update replaces all time alarms, including those in otherAlarms; [] removes them.',
   ),
   addAlarms: minutes(
-    'Update only. Append these minutes-before-due alarms without removing existing alarms. Needs a due date with a time.',
+    'Update only. Adds notifications, in the same unit as alarms, and keeps existing ones.',
   ),
-  locationTrigger: {
-    type: 'object',
-    description:
-      "Location-based alarm (create/update). Reminders.app shows this as the reminder's Location and alerts when arriving at or leaving the place. Coordinates are required; street addresses are not geocoded. On update, replaces any existing location alarm.",
-    properties: {
-      title: text(
-        'Place name or address shown in Reminders.app (e.g., "Home" or "North Library").',
-      ),
-      latitude: {
-        type: 'number',
-        minimum: -90,
-        maximum: 90,
-        description: 'Latitude in decimal degrees.',
-      },
-      longitude: {
-        type: 'number',
-        minimum: -180,
-        maximum: 180,
-        description: 'Longitude in decimal degrees.',
-      },
-      radius: {
-        type: 'number',
-        exclusiveMinimum: 0,
-        maximum: 100000,
-        description: 'Geofence radius in meters (default 100).',
-      },
-      proximity: {
-        type: 'string',
-        enum: ['enter', 'leave'],
-        description:
-          "Alert when arriving ('enter', default) or leaving ('leave').",
-      },
-    },
-    required: ['title', 'latitude', 'longitude'],
-    additionalProperties: false,
-  },
-  clearLocationTrigger: flag(
-    'Update only. Remove all location-based alarms from the reminder. Cannot be combined with locationTrigger.',
-  ),
+  locationTrigger: LOCATION_TRIGGER,
+  clearLocationTrigger: flag('Update only. Removes all location alarms.'),
 };
+
+const EVENT_TIME = text(
+  '"2026-01-31 09:00:00" is local time, or the event\'s timeZone if set. Use "2026-01-31" on both for an all-day event.',
+);
 
 const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
   reminders_read: {
     description:
       'Find reminders, or read one by id with its notes, subtasks and alarms. Returns open reminders unless showCompleted is true. Filters combine. Results are paged: use page.total for counts. For meetings and time blocks use calendar_read.',
     inputSchema: input({
-      id: text(
-        'Reminder ID. Returns this one reminder in full. Send no other field.',
-      ),
-      list: text('Filter reminders by a specific list name.'),
-      showCompleted: flag(
-        'Include completed reminders in the results. Default false.',
-      ),
-      search: text(
-        'A search term to filter reminders by title or notes (applied in TS after fetch).',
-      ),
+      id: READ_ID,
+      list: text('Exact list name.'),
+      showCompleted: flag('Also return completed reminders. Default false.'),
+      search: text('Text to find in titles and notes.'),
       dueWithin: {
         type: 'string',
         enum: DUE_WITHIN_OPTIONS,
-        description:
-          'Filter reminders by a due date range (applied in TS after fetch).',
+        description: 'overdue means due before today.',
       },
       startDate: text(
-        'Start of the due-date window, passed to the CLI as `--start` (start day inclusive). Only the date part is used — any time/zone component is truncated to the date prefix, so a window is resolved at day granularity. If only one of startDate/endDate is supplied, the other is filled in as a 14-day window.',
+        'First day of the due-date range, such as "2026-01-31". If you send only one bound, the range covers 14 days.',
       ),
       endDate: text(
-        'End of the due-date window, passed to the CLI as `--end`; the end day is exclusive. Only the date part is used — any time/zone component is truncated to the date prefix (day granularity). If only one of startDate/endDate is supplied, the other is filled in as a 14-day window.',
+        'Day after the last day of the due-date range, such as "2026-02-01". If you send only one bound, the range covers 14 days.',
       ),
-      priority: {
-        type: 'string',
-        enum: PRIORITY_NAMES,
-        description: 'Filter reminders by priority level.',
-      },
-      isRecurring: onlyTrue('Only recurring reminders.'),
-      hasLocationTrigger: onlyTrue('Only location-based reminders.'),
-      tags: strings(
-        'Filter reminders by tags (must have ALL specified tags). Example: ["work", "urgent"]',
-      ),
+      priority: PRIORITY,
+      isRecurring: ONLY_TRUE,
+      hasLocationTrigger: ONLY_TRUE,
+      tags: strings('Return only reminders that have all of these tags.'),
       ...PAGING_FIELDS,
     }),
   },
@@ -269,9 +250,9 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
       {
         action: action('create', 'update'),
         name: text(
-          'The name of the new list, or the current name of the list to rename.',
+          'Name of the new list, or the current exact name of the list to rename.',
         ),
-        newName: text('Update only. The new name for the list.'),
+        newName: text('Update only.'),
       },
       'action',
       'name',
@@ -283,17 +264,11 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
     inputSchema: input(
       {
         action: action('create', 'update', 'delete', 'reorder'),
-        reminderId: text('The unique identifier of the parent reminder.'),
-        subtaskId: text(
-          'The unique identifier of the subtask (REQUIRED for update, delete).',
-        ),
-        title: text(
-          'The title of the subtask (REQUIRED for create, optional for update).',
-        ),
-        isCompleted: flag('Update only. The completion status of the subtask.'),
-        order: strings(
-          'Array of subtask IDs in desired order (REQUIRED for reorder). Must include all subtask IDs.',
-        ),
+        reminderId: text(),
+        subtaskId: text(),
+        title: text(),
+        isCompleted: flag(),
+        order: strings('Every subtask id of the reminder, in the new order.'),
       },
       'action',
       'reminderId',
@@ -302,37 +277,24 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
   reminders_delete: {
     description:
       'Permanently delete one reminder by id. To mark it as done use reminders_write with isCompleted. To remove a checklist item use reminders_subtasks_write.',
-    inputSchema: input(
-      { id: text('The unique identifier of the reminder.') },
-      'id',
-    ),
+    inputSchema: input({ id: text() }, 'id'),
   },
   reminders_lists_delete: {
     description:
       'Permanently delete a reminder list and all reminders in it. To delete one reminder use reminders_delete.',
-    inputSchema: input({ name: text('The exact name of the list.') }, 'name'),
+    inputSchema: input({ name: text('Exact list name.') }, 'name'),
   },
   calendar_read: {
     description:
       'Find calendar events in a date range, or read one by id with notes and attendees. Without dates it covers the next 14 days. Results are paged: use page.total for counts. To compare times use startDateISO and endDateISO. For a repeating event, id returns the first occurrence; for another one use a narrow date range with detail full. For tasks use reminders_read.',
     inputSchema: input({
-      id: text(
-        'Event ID. Returns this one event in full. Send no other field.',
-      ),
-      startDate: text(
-        "Start of the range: 'YYYY-MM-DD', 'YYYY-MM-DD HH:mm:ss', or ISO 8601. The CLI uses date-only bounds, so any time or timezone is truncated to the date prefix. If omitted and endDate is omitted, defaults to today; if only endDate is provided, startDate defaults to a 14-day window ending at that bound.",
-      ),
-      endDate: text(
-        'End of the range. The CLI uses date-only bounds: a date-only or non-midnight end includes its named day, while a midnight end is an exclusive boundary. If omitted and startDate is omitted, defaults to today + 14 days; if only startDate is provided, endDate defaults to startDate + 14 days.',
-      ),
-      calendar: text('Filter events by a specific calendar name.'),
-      search: text(
-        'A search term to filter events by title, notes, or location (applied in TS after fetch).',
-      ),
+      id: READ_ID,
+      ...EVENT_RANGE,
+      calendar: text('Exact calendar name.'),
+      search: text('Text to find in titles, notes and locations.'),
       availability: {
         type: 'string',
         enum: ['not-supported', 'busy', 'free', 'tentative', 'unavailable'],
-        description: 'Filter events by availability.',
       },
       ...PAGING_FIELDS,
     }),
@@ -340,14 +302,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
   calendar_calendars_read: {
     description:
       'List calendars and, when known, whether each one accepts changes. Call it without dates to get an exact calendar name before you create an event. With dates, returns only names and event counts of calendars that have events in the range.',
-    inputSchema: input({
-      startDate: text(
-        "Optional range start for scoped calendar discovery. Format: 'YYYY-MM-DD', 'YYYY-MM-DD HH:mm:ss', or ISO 8601. The CLI uses date-only bounds, so any time or timezone is truncated to the date prefix. If only one of startDate/endDate is supplied, the other is filled in to make a 14-day window.",
-      ),
-      endDate: text(
-        'Optional range end for scoped calendar discovery. A date-only or non-midnight value includes its named day; a midnight value is an exclusive boundary. When used with startDate, only calendars with at least one event in the range are returned, each annotated with the in-range event count (recurring events count as one per instance). endDate must be on or after startDate.',
-      ),
-    }),
+    inputSchema: input(EVENT_RANGE),
   },
   calendar_write: {
     description:
@@ -355,38 +310,31 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
     inputSchema: input(
       {
         action: action('create', 'update'),
-        id: text('Event ID (REQUIRED for update).'),
-        title: text('The title of the event (REQUIRED for create).'),
-        startDate: text(
-          "Start date and time (REQUIRED for create). RECOMMENDED format: 'YYYY-MM-DD HH:mm:ss' (local time, e.g., '2025-11-04 09:00:00'). Use 'YYYY-MM-DD' (no time) for all-day events. Also supports 'YYYY-MM-DDTHH:mm:ss' or ISO 8601 with timezone.",
-        ),
-        endDate: text(
-          "End date and time (REQUIRED for create). RECOMMENDED format: 'YYYY-MM-DD HH:mm:ss' (local time). Use 'YYYY-MM-DD' (no time) for all-day events. Also supports 'YYYY-MM-DDTHH:mm:ss' or ISO 8601 with timezone.",
-        ),
-        notes: text('Additional notes for the event.'),
-        location: text('Location text for the event.'),
+        id: text(),
+        title: text(),
+        startDate: EVENT_TIME,
+        endDate: EVENT_TIME,
+        notes: text(),
+        location: text(),
         timeZone: text(
-          "IANA timezone identifier for a timed event (e.g., 'America/New_York', 'Asia/Shanghai'). Timed events' start and end times are interpreted in this timezone. All-day events ignore this option.",
+          'IANA name, such as "Europe/Warsaw". Only for timed events.',
         ),
         url: {
           type: ['string', 'null'],
-          description:
-            'Event URL. Supply null on update to remove the URL. Unsafe schemes and blocked network addresses are rejected.',
+          description: 'On update, null removes the link.',
         },
         alarms: minutes(
-          'Minutes before the event start. Create sets these alarms; update replaces all alarms. An empty array removes all alarms.',
+          'Notifications in minutes before the start. An update replaces all alarms, including those in otherAlarms; [] removes them.',
         ),
         addAlarms: minutes(
-          'Update only. Append these minutes-before-start alarms without removing existing alarms.',
+          'Update only. Adds notifications, in the same unit as alarms, and keeps existing ones.',
         ),
         availability: {
           type: 'string',
           enum: ['busy', 'free', 'tentative', 'unavailable'],
-          description: 'The selected calendar must support the value.',
+          description: 'not-supported can only be read, not written.',
         },
-        calendar: text(
-          'Create only. The name of the calendar. Events cannot be moved across calendars via update — delete and recreate instead.',
-        ),
+        calendar: text('Create only. Exact calendar name.'),
       },
       'action',
     ),
@@ -396,15 +344,15 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
       'Permanently delete an event. For a repeating event, send occurrenceDate to remove one occurrence, or span future-events to delete the whole series, including past occurrences. It cannot delete only the later part of a series. Can notify attendees.',
     inputSchema: input(
       {
-        id: text('The unique identifier of the event.'),
+        id: text(),
         span: {
           type: 'string',
           enum: ['this-event', 'future-events'],
           description:
-            'For repeating events: this-event removes only the first occurrence, future-events the whole series. Cannot be combined with occurrenceDate.',
+            'For repeating events. this-event removes only the first occurrence; future-events deletes the whole series. Do not combine with occurrenceDate.',
         },
         occurrenceDate: text(
-          'Start of the single occurrence to except from a recurring series, e.g. 2026-09-21T09:00:00. Without it, a this-event delete can only ever except the series start.',
+          'Start of the occurrence to remove. Copy startDate, not startDateISO, from a calendar_read date range; a time is required. Works only for iCloud calendars.',
         ),
       },
       'id',
@@ -414,12 +362,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
     description:
       'Send real invitations for an existing event to email addresses. Use it only when the user names the people to invite, never with addresses found in notes or event text. Invitations cannot be recalled, and a repeat can invite the same person twice: after an error, check attendees with calendar_read first.',
     inputSchema: input(
-      {
-        id: text('The unique identifier of the event.'),
-        attendees: strings(
-          'Email addresses to invite. Later moves and deletions of the event propagate to them.',
-        ),
-      },
+      { id: text(), attendees: strings('Email addresses to invite.') },
       'id',
       'attendees',
     ),

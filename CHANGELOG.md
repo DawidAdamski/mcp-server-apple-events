@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `isCompleted`, and read the reminder by `id`.
 - **Breaking:** `reminders_read` and `calendar_read` return pages of concise records, sorted by time. Use `page.nextCursor` for the next page and `detail: "full"` for every field. A read by `id` accepts no other field.
 - The server instructions no longer repeat the tool list.
+- Tool and field descriptions are shorter and say when to use another tool.
 - **Breaking:** fields have the same names and formats in input and output: `list`, `calendar`, `notes`, `isCompleted`, `timeZone`, `tags`, a word for `priority`, and minutes for `alarms`. `clearAlarms` is removed; send an empty `alarms` array. The README lists every change.
 - **Breaking:** a create or update returns the same record as a read by `id`. An invitation returns the event's `id`, `title` and the invited addresses.
 - Arguments are validated before the server asks for confirmation.

@@ -331,6 +331,13 @@ Example calls:
 { "id": "event-123", "occurrenceDate": "2026-09-21T09:00:00" }
 ```
 
+### Details that tool descriptions leave out
+
+- **Ranges.** Reads use only the date part of `startDate` and `endDate`. `reminders_read` excludes the end day. `calendar_read` includes it, unless the value is exactly midnight, such as `2026-02-01 00:00:00`.
+- **Repeat rules.** `frequency` and day names are case-insensitive, and days accept three-letter names such as `Mon`.
+- **Reminder `url`.** The Reminders app does not show this field in the note. Other EventKit clients can read it.
+- **Calendars with the same name.** `calendar_calendars_read` returns a `source`, such as the account name, that tells them apart.
+
 ### Attendees and single occurrences
 
 These two parameters are the only writes that do not go through the `event` CLI, because EventKit cannot express either one. Each needs setup the rest of the server does not.
