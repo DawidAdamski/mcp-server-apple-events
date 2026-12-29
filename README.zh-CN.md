@@ -1,8 +1,8 @@
 # Apple Events MCP Server ![Version 2.0.0-alpha.0](https://img.shields.io/badge/version-2.0.0--alpha.0-blue) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
+> **注意：本页描述的是 1.x 版本，工具名称和安装方式已过时。请以 [英文 README](README.md) 为准，不要使用下文的 `npx` 命令，它会安装原作者的软件包。**
+>
 > 本仓库是 Frad LEE 的 [FradSer/mcp-server-apple-events](https://github.com/FradSer/mcp-server-apple-events) 的独立分支，遵循 MIT 许可证。本分支（`apple-events-mcp`）未发布到 npm，请克隆后在本地构建。
-
-[![X Follow](https://img.shields.io/twitter/follow/FradSer?style=social)](https://x.com/FradSer)
 
 [English](README.md) | **简体中文**
 
