@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Changing an event in another time zone to all-day, or back, keeps the given dates. Before, the start could move by a day.
 - A new reminder list goes to the account of your default list. Before, the helper picked any account, so a list could land on a work or school server.
 - Editing or deleting the first occurrence of a series is refused when that occurrence was already edited or deleted. Before, the delete reported success and changed nothing, and an edit brought a deleted occurrence back.
 - The priority filter finds reminders with any EventKit priority: 1 to 4 is high, 6 to 9 is low.

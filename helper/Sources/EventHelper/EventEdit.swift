@@ -99,16 +99,7 @@ struct EventEdit {
   }
 
   func apply(to event: EKEvent, times: Times) throws {
-    if start != nil || end != nil {
-      event.startDate = times.start
-      event.endDate = times.end
-      event.isAllDay = times.isAllDay
-    }
-    if times.isAllDay {
-      event.timeZone = nil
-    } else if let timeZone {
-      event.timeZone = timeZone
-    }
+    applyTimes(times, to: event)
     if let title { event.title = title }
     if let notes { event.notes = notes }
     if let location { event.location = location }
@@ -119,6 +110,20 @@ struct EventEdit {
     }
     try applyAvailability(to: event)
     applyAlarms(to: event)
+  }
+
+  /// The time zone comes before the dates. EventKit moves an all-day event to
+  /// midnight in its time zone, which can be on another day.
+  private func applyTimes(_ times: Times, to event: EKEvent) {
+    if times.isAllDay {
+      event.timeZone = nil
+    } else if let timeZone {
+      event.timeZone = timeZone
+    }
+    guard start != nil || end != nil else { return }
+    event.isAllDay = times.isAllDay
+    event.startDate = times.start
+    event.endDate = times.end
   }
 
   /// Reads the calendar of the event, which must be set before.

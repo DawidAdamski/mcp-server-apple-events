@@ -178,6 +178,18 @@ private let home = ["--location=Home", "--latitude=52.2", "--longitude=21"]
     let event = try event("--start=2027-05-04", "--end=2027-05-05", from: meeting())
     #expect(event.isAllDay)
     #expect(event.timeZone == nil)
+    #expect(EventRecord(event).startDate == "2027-05-04")
+    #expect(EventRecord(event).endDate == "2027-05-05")
+  }
+
+  @Test func changesAnAllDayEventToTimed() throws {
+    let day = try event("--start=2027-05-04", "--end=2027-05-04")
+    let event = try event(
+      "--start=2027-05-04 09:00:00", "--end=2027-05-04 10:00:00", "--timezone=Asia/Tokyo",
+      from: day)
+    #expect(!event.isAllDay)
+    #expect(EventRecord(event).startDate == "2027-05-04 09:00:00")
+    #expect(EventRecord(event).endDate == "2027-05-04 10:00:00")
   }
 
   @Test func keepsTheTimesWhenOnlyTheTitleChanges() throws {
