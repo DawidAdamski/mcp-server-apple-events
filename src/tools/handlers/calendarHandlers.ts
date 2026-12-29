@@ -15,6 +15,8 @@ import {
   ReadCalendarsSchema,
   UpdateCalendarEventSchema,
 } from '../../validation/schemas.js';
+import { selectPage } from '../pagination.js';
+import { conciseEvent, eventKey } from '../records.js';
 import {
   createStructuredToolResult,
   extractAndValidateArgs,
@@ -146,7 +148,14 @@ export const handleReadCalendarEvents = async (
       availability: validatedArgs.availability,
     });
 
-    return createStructuredToolResult('Read calendar events.', events);
+    const { records, page } = selectPage(events, {
+      keyOf: eventKey,
+      render: validatedArgs.detail === 'full' ? (e) => e : conciseEvent,
+      renderSmall: conciseEvent,
+      limit: validatedArgs.limit,
+      cursor: validatedArgs.cursor,
+    });
+    return createStructuredToolResult('Read calendar events', records, page);
   }, 'read calendar events');
 };
 

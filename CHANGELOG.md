@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `completed`, and read the reminder by `id`.
+- **Breaking:** `reminders_read` and `calendar_read` return pages of concise records, sorted by time. Use `page.nextCursor` for the next page and `detail: "full"` for every field. A read by `id` accepts no other field.
+- The server instructions no longer repeat the tool list.
 - Arguments are validated before the server asks for confirmation.
 - **Breaking:** a call with an unknown field fails and names the allowed fields. Before, the field was ignored, so a misspelled filter returned every record.
 - **Breaking:** the server asks the user before deletions, invitations and changes to events with attendees. `--confirm invite|destructive|all|off` sets the policy. `--require-write-confirmation` is removed; use `--confirm all`.

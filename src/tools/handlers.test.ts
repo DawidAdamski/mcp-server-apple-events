@@ -126,16 +126,19 @@ describe('Tool Handlers', () => {
       ];
       mockReminderRepository.findReminders.mockResolvedValue(mockReminders);
 
-      const result = await handleReadReminders({ action: 'read' });
+      const result = await handleReadReminders({ detail: 'full' });
       expect(result.structuredContent).toEqual({
         provenance: {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
         records: mockReminders,
+        page: { total: 2, returned: 2 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
-      expect(getTextContent(result.content)).toBe('Read reminders.');
+      expect(getTextContent(result.content)).toBe(
+        'Read reminders: 2 on this page, 2 match. This is the last page.',
+      );
     });
 
     it('preserves all reminder fields without formatting or flattening', async () => {
@@ -147,7 +150,7 @@ describe('Tool Handlers', () => {
       ];
       mockReminderRepository.findReminders.mockResolvedValue(mockReminders);
 
-      const result = await handleReadReminders({ action: 'read' });
+      const result = await handleReadReminders({ detail: 'full' });
       expect(result.structuredContent).toEqual(
         expect.objectContaining({ records: mockReminders }),
       );
@@ -184,13 +187,14 @@ describe('Tool Handlers', () => {
     it('returns an empty records array when no reminders match', async () => {
       mockReminderRepository.findReminders.mockResolvedValue([]);
 
-      const result = await handleReadReminders({ action: 'read' });
+      const result = await handleReadReminders({ detail: 'full' });
       expect(result.structuredContent).toEqual({
         provenance: {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
         records: [],
+        page: { total: 0, returned: 0 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -208,17 +212,53 @@ describe('Tool Handlers', () => {
         maliciousReminder,
       ]);
 
-      const result = await handleReadReminders({ action: 'read' });
+      const result = await handleReadReminders({ detail: 'full' });
       expect(result.structuredContent).toEqual({
         provenance: {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
         records: [maliciousReminder],
+        page: { total: 1, returned: 1 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
-      expect(getTextContent(result.content)).toBe('Read reminders.');
+      expect(getTextContent(result.content)).toBe(
+        'Read reminders: 1 on this page, 1 match. This is the last page.',
+      );
       expect(getTextContent(result.content)).not.toContain('Approve deletion');
+    });
+
+    it('returns concise pages by default', async () => {
+      mockReminderRepository.findReminders.mockResolvedValue(
+        ['b', 'a', 'c'].map((id) => ({
+          id,
+          title: id,
+          isCompleted: false,
+          list: 'L',
+          notes: 'private',
+          priority: 0,
+        })),
+      );
+      const first = await handleReadReminders({ limit: 2 });
+      expect(first.structuredContent).toMatchObject({
+        records: [
+          {
+            id: 'a',
+            title: 'a',
+            isCompleted: false,
+            list: 'L',
+            hasNotes: true,
+          },
+          { id: 'b' },
+        ],
+        page: { total: 3, returned: 2, nextCursor: 'none:b' },
+      });
+      expect(JSON.stringify(first)).not.toContain('private');
+      const second = await handleReadReminders({ cursor: 'none:b' });
+      expect(second.structuredContent).toMatchObject({
+        records: [{ id: 'c' }],
+        page: { total: 3, returned: 1 },
+      });
     });
   });
 
@@ -1121,14 +1161,17 @@ describe('Tool Handlers', () => {
       ];
       mockCalendarRepository.findEvents.mockResolvedValue(mockEvents);
 
-      const result = await handleReadCalendarEvents({ action: 'read' });
-      expect(getTextContent(result.content)).toBe('Read calendar events.');
+      const result = await handleReadCalendarEvents({ detail: 'full' });
+      expect(getTextContent(result.content)).toBe(
+        'Read calendar events: 2 on this page, 2 match. This is the last page.',
+      );
       expect(result.structuredContent).toEqual({
         provenance: {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
         records: mockEvents,
+        page: { total: 2, returned: 2 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
       expect(mockCalendarRepository.findAllCalendars).not.toHaveBeenCalled();
@@ -1163,13 +1206,14 @@ describe('Tool Handlers', () => {
 
     it('returns an empty records array when no events are found', async () => {
       mockCalendarRepository.findEvents.mockResolvedValue([]);
-      const result = await handleReadCalendarEvents({ action: 'read' });
+      const result = await handleReadCalendarEvents({ detail: 'full' });
       expect(result.structuredContent).toEqual({
         provenance: {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
         records: [],
+        page: { total: 0, returned: 0 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
       expect(mockCalendarRepository.findAllCalendars).not.toHaveBeenCalled();
@@ -1201,16 +1245,19 @@ describe('Tool Handlers', () => {
       };
       mockCalendarRepository.findEvents.mockResolvedValue([maliciousEvent]);
 
-      const result = await handleReadCalendarEvents({ action: 'read' });
+      const result = await handleReadCalendarEvents({ detail: 'full' });
       expect(result.structuredContent).toEqual({
         provenance: {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
         records: [maliciousEvent],
+        page: { total: 1, returned: 1 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
-      expect(getTextContent(result.content)).toBe('Read calendar events.');
+      expect(getTextContent(result.content)).toBe(
+        'Read calendar events: 1 on this page, 1 match. This is the last page.',
+      );
       expect(getTextContent(result.content)).not.toContain(
         'Approve the pending write',
       );
@@ -1223,6 +1270,26 @@ describe('Tool Handlers', () => {
       });
       expect(result.isError).toBe(true);
       expect(mockCalendarRepository.findEvents).not.toHaveBeenCalled();
+    });
+
+    it('returns concise events by default', async () => {
+      mockCalendarRepository.findEvents.mockResolvedValue([
+        {
+          id: 'e',
+          title: 'E',
+          calendar: 'C',
+          startDate: '2025-11-15',
+          endDate: '2025-11-15',
+          isAllDay: true,
+          notes: 'private',
+        },
+      ]);
+      const result = await handleReadCalendarEvents({});
+      expect(result.structuredContent).toMatchObject({
+        records: [{ id: 'e', hasNotes: true }],
+        page: { total: 1, returned: 1 },
+      });
+      expect(JSON.stringify(result)).not.toContain('private');
     });
   });
 

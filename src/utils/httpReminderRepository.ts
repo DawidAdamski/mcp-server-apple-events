@@ -11,6 +11,7 @@ import {
   RequiredListNameSchema,
   SafeDateSchema,
 } from '../validation/schemas.js';
+import { NOTES_UNAVAILABLE } from './constants.js';
 import type { D1SyncClient } from './d1SyncClient.js';
 import {
   applyReminderFilters,
@@ -150,7 +151,7 @@ export class HttpReminderRepository implements IReminderRepository {
         creationDate,
         lastModifiedDate,
         timeZone,
-        notes: '[Encrypted data unavailable]',
+        notes: NOTES_UNAVAILABLE,
         url: null,
         locationTrigger: null,
       };

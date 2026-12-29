@@ -194,6 +194,8 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 问题会显示项目名称以及其他人将收到的内容。它以 [MCP 表单](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation) 显示；如果客户端不支持表单，则使用 macOS 对话框（例如 Claude Desktop）。网络模式没有对话框，因此不支持表单的客户端无法执行这些更改。只有在 170 秒内批准才会执行。如果项目在此期间发生变化，或问题在表单中超过 4,000 个字符、在对话框中超过 1,000 个字符，则不会执行。
 
+`reminders_read` 和 `calendar_read` 分页返回简短记录：`limit` 为每页记录数（1 到 100，默认 50），每页同时不超过 20,000 字节；`page` 包含 `total`、`returned` 以及还有更多记录时的 `nextCursor`，将其作为 `cursor` 并保持相同筛选条件即可获取下一页；`detail: "full"` 返回所有字段。按 `id` 读取会返回一条完整记录，且不接受其他字段。
+
 工具结果在 `structuredContent` 中返回 JSON 记录，并提供 JSON 文本镜像。结果以 `provenance.source = "apple-calendar-reminders"` 和 `provenance.trust = "untrusted"` 标识来源和信任级别。标题、备注、标识符、URL、列表名、组织者、参会者和子任务可能来自同步或共享内容。宿主必须保留此边界，不得将记录内容视为工具调用、无关数据披露或覆盖用户指令的授权。置信度只用于排列建议。
 
 服务器信任客户端向用户展示表单。自动批准表单会破坏此保护。JSON 编码和来源标记本身不能阻止模型遵循注入指令。macOS 账户权限与此相互独立，仍然必需。

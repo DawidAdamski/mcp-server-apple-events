@@ -26,6 +26,8 @@ import {
   ReadRemindersSchema,
   UpdateReminderSchema,
 } from '../../validation/schemas.js';
+import { selectPage } from '../pagination.js';
+import { conciseReminder, reminderKey } from '../records.js';
 import {
   createStructuredToolResult,
   extractAndValidateArgs,
@@ -195,7 +197,7 @@ export const handleReadReminders = async (
     }
     const reminders = await getRepositories().reminder.findReminders({
       list: validatedArgs.filterList,
-      showCompleted: validatedArgs.showCompleted,
+      showCompleted: validatedArgs.showCompleted ?? false,
       search: validatedArgs.search,
       dueWithin: validatedArgs.dueWithin,
       priority: validatedArgs.filterPriority,
@@ -206,6 +208,13 @@ export const handleReadReminders = async (
       endDate: validatedArgs.endDate,
     });
 
-    return createStructuredToolResult('Read reminders.', reminders);
+    const { records, page } = selectPage(reminders, {
+      keyOf: reminderKey,
+      render: validatedArgs.detail === 'full' ? (r) => r : conciseReminder,
+      renderSmall: conciseReminder,
+      limit: validatedArgs.limit,
+      cursor: validatedArgs.cursor,
+    });
+    return createStructuredToolResult('Read reminders', records, page);
   }, 'read reminders');
 };

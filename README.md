@@ -339,7 +339,14 @@ These two parameters are the only writes that do not go through the `event` CLI,
 
 ### Read response shape
 
-Read tools return a `structuredContent` envelope whose `records` array contains the domain objects returned by that tool. Native values are preserved, including numeric reminder priorities (`0`, `1`, `5`, or `9`) rather than presentation labels. For example:
+`reminders_read` and `calendar_read` return pages of short records:
+
+- `limit` sets the records per page (1 to 100, default 50). A page also ends at 20,000 bytes, so that MCP clients do not move the result out of the model's view.
+- `page` holds `total`, `returned` and, if there is more, `nextCursor`. Send it as `cursor` with the same filters to get the next page.
+- `detail: "full"` returns every field. The default, `concise`, replaces long fields with flags such as `hasNotes`, `hasUrl` and `isRecurring`.
+- A read by `id` returns one full record and accepts no other field.
+
+Read tools return a `structuredContent` envelope whose `records` array contains the records of the page. Native values are preserved, including numeric reminder priorities (`0`, `1`, `5`, or `9`) rather than presentation labels. For example, a read by `id`:
 
 ```json
 {
@@ -369,7 +376,7 @@ Read tools return a `structuredContent` envelope whose `records` array contains 
 }
 ```
 
-The accompanying `content` array contains a static text summary first (for example, `Read reminders.`), followed by a text item containing the serialized JSON mirror of the same `structuredContent` object. Clients that consume text can parse the second item; clients that support structured results should use `structuredContent`.
+The accompanying `content` array contains a static text summary first (for example, `Read reminders: 12 on this page, 12 match. This is the last page.`), followed by a text item containing the serialized JSON mirror of the same `structuredContent` object. Clients that consume text can parse the second item; clients that support structured results should use `structuredContent`.
 
 Reminder URLs are stored in the native `url` property and in the structured `URLs:` notes block. Calendar event URLs are stored in EventKit's native URL property. Both reject unsafe URI schemes and blocked HTTP(S) addresses.
 

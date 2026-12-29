@@ -38,6 +38,22 @@ export const VALIDATION = {
 } as const;
 
 /**
+ * Size of a read. The result carries the records twice, as data and as text,
+ * and Claude Code moves a result over 50,000 characters out of the model's view.
+ */
+export const RESPONSE = {
+  DEFAULT_LIMIT: 50,
+  MAX_LIMIT: 100,
+  MAX_PAGE_BYTES: 20_000,
+} as const;
+
+/** `<milliseconds or none>:<record ID>` */
+export const CURSOR_PATTERN = /^(none|-?\d+):(.+)$/s;
+
+/** Stands in for notes that network mode cannot decrypt. */
+export const NOTES_UNAVAILABLE = '[Encrypted data unavailable]';
+
+/**
  * Names of the MCP tools
  */
 export type ToolName =

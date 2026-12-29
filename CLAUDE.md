@@ -48,6 +48,8 @@ src/
 ├── tools/
 │   ├── definitions.ts    # MCP tool schemas
 │   ├── index.ts          # Tool routing: dispatches to handlers
+│   ├── pagination.ts     # Pages and cursors for list reads
+│   ├── records.ts        # Sort keys and concise records
 │   ├── describe.ts       # Approval questions; cleans stored text
 │   └── handlers/         # Domain-specific CRUD handlers
 │       ├── reminderHandlers.ts

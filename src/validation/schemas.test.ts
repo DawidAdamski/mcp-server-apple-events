@@ -1332,7 +1332,6 @@ describe('ValidationSchemas', () => {
     describe('ReadRemindersSchema', () => {
       it('should validate read reminders input with all optional fields', () => {
         const validInput = {
-          id: '123',
           filterList: 'Work',
           showCompleted: true,
           search: 'meeting',

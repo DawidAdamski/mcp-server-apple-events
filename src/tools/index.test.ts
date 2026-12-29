@@ -428,6 +428,15 @@ describe('handleToolCall', () => {
       { action: 'create', title: 'x', targetList: '  ' },
       'nonblank targetList',
     ],
+    ['reminders_read', { id: '1', limit: 5 }, 'id: Send id without other'],
+    ['calendar_read', { id: '1', detail: 'full' }, 'id: Send id without other'],
+    ['reminders_read', { limit: 0 }, 'limit: '],
+    ['reminders_read', { limit: 101 }, 'limit: '],
+    ['calendar_read', { limit: 1.5 }, 'limit: '],
+    ['reminders_read', { cursor: '' }, 'cursor: Use page.nextCursor'],
+    ['reminders_read', { cursor: '5' }, 'cursor: Use page.nextCursor'],
+    ['reminders_read', { cursor: 'x:1' }, 'cursor: Use page.nextCursor'],
+    ['reminders_read', { cursor: '5:' }, 'cursor: Use page.nextCursor'],
   ])('%s %j fails before asking', async (name, args, text) => {
     const result = await handleToolCall(name, args, ask());
     expect(result.isError).toBe(true);
@@ -483,7 +492,7 @@ describe('handleToolCall', () => {
     [
       'reminders_read',
       { action: 'delete' },
-      'Unknown field "action". Allowed fields: id, filterList, showCompleted, search, dueWithin, filterPriority, filterRecurring, filterLocationBased, filterTags, startDate, endDate.',
+      'Unknown field "action". Allowed fields: id, filterList, showCompleted, search, dueWithin, filterPriority, filterRecurring, filterLocationBased, filterTags, startDate, endDate, limit, cursor, detail.',
     ],
     [
       'reminders_lists_read',

@@ -8,6 +8,7 @@ import type {
   UpdateEventData,
 } from '../types/repository.js';
 import { mapEvent, resolveReadDateRange } from './calendarRepository.js';
+import { NOTES_UNAVAILABLE } from './constants.js';
 import type { D1SyncClient } from './d1SyncClient.js';
 import { CliUserError } from './errorHandling.js';
 import { toEventDateISO } from './eventDateTime.js';
@@ -201,7 +202,7 @@ export class HttpCalendarRepository implements ICalendarRepository {
           timeZone,
           dateFormatVersion,
           availability,
-          notes: '[Encrypted data unavailable]',
+          notes: NOTES_UNAVAILABLE,
           location: null,
           url: null,
         };

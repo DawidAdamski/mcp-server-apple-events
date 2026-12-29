@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { handleToolCall } from '../dist/tools/index.js';
+import { __setRepositories } from '../dist/utils/repositoryFactory.js';
 import { createFixture, dateFrom, TIME_ZONE, today } from './fixture.mjs';
 
 process.env.TZ = TIME_ZONE;
@@ -26,6 +28,32 @@ test('the seed has the documented totals', async () => {
   assert.equal(all.reminders.length, 340);
   assert.ok(all.reminders.every((r) => r.list));
   assert.equal(all.events.length, 30);
+});
+
+test('an unfiltered read stays within one page', async () => {
+  const { repositories } = await createFixture();
+  __setRepositories(repositories);
+  try {
+    const seen = new Set();
+    let cursor;
+    do {
+      const { structuredContent } = await handleToolCall('reminders_read', {
+        limit: 100,
+        ...(cursor && { cursor }),
+      });
+      const { records, page } = structuredContent;
+      assert.ok(Buffer.byteLength(JSON.stringify(records)) <= 20_000);
+      assert.equal(page.total, 300);
+      for (const { id } of records) {
+        assert.ok(!seen.has(id));
+        seen.add(id);
+      }
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.equal(seen.size, 300);
+  } finally {
+    __setRepositories(undefined);
+  }
 });
 
 test('dates cross month and daylight-saving boundaries', () => {

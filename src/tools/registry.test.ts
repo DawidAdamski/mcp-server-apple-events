@@ -18,7 +18,7 @@ const EXPECTED = [
 
 const PROPERTIES: Record<string, string> = {
   reminders_read:
-    'id filterList showCompleted search dueWithin startDate endDate filterPriority filterRecurring filterLocationBased filterTags',
+    'id filterList showCompleted search dueWithin startDate endDate filterPriority filterRecurring filterLocationBased filterTags limit cursor detail',
   reminders_lists_read: '',
   reminders_write:
     'action id title startDate dueDate note url completed priority targetList tags addTags removeTags subtasks recurrence clearRecurrence alarms addAlarms clearAlarms locationTrigger clearLocationTrigger',
@@ -26,7 +26,8 @@ const PROPERTIES: Record<string, string> = {
   reminders_subtasks_write: 'action reminderId subtaskId title completed order',
   reminders_delete: 'id',
   reminders_lists_delete: 'name',
-  calendar_read: 'id startDate endDate filterCalendar search availability',
+  calendar_read:
+    'id startDate endDate filterCalendar search availability limit cursor detail',
   calendar_calendars_read: 'startDate endDate',
   calendar_write:
     'action id title startDate endDate note location timezone url alarms addAlarms clearAlarms availability targetCalendar',

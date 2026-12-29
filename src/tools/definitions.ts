@@ -9,7 +9,7 @@
 
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { DUE_WITHIN_OPTIONS } from '../types/index.js';
-import type { ToolName } from '../utils/constants.js';
+import { RESPONSE, type ToolName } from '../utils/constants.js';
 
 type Properties = NonNullable<Tool['inputSchema']['properties']>;
 
@@ -42,6 +42,25 @@ const input = (
   ...(required.length ? { required } : {}),
   additionalProperties: false,
 });
+
+// No JSON Schema defaults: a client that fills them in would send them with id.
+const PAGING_FIELDS: Properties = {
+  limit: {
+    type: 'integer',
+    minimum: 1,
+    maximum: RESPONSE.MAX_LIMIT,
+    description: `Records per page. Default ${RESPONSE.DEFAULT_LIMIT}. A page can hold fewer because of its size.`,
+  },
+  cursor: text(
+    'Continues a list: page.nextCursor from the previous result. Keep the same filters.',
+  ),
+  detail: {
+    type: 'string',
+    enum: ['concise', 'full'],
+    description:
+      'concise (default) returns the main fields and flags such as hasNotes; full returns everything.',
+  },
+};
 
 const REMINDER_WRITE_FIELDS: Properties = {
   id: text('Reminder ID (REQUIRED for update).'),
@@ -188,14 +207,15 @@ const REMINDER_WRITE_FIELDS: Properties = {
 const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
   reminders_read: {
     description:
-      'Find reminders, or read one by id with its notes, subtasks and alarms. Returns open reminders unless showCompleted is true. Filters combine. For meetings and time blocks use calendar_read.',
+      'Find reminders, or read one by id with its notes, subtasks and alarms. Returns open reminders unless showCompleted is true. Filters combine. Results are paged: use page.total for counts. For meetings and time blocks use calendar_read.',
     inputSchema: input({
-      id: text('Reminder ID. Returns this one reminder.'),
+      id: text(
+        'Reminder ID. Returns this one reminder in full. Send no other field.',
+      ),
       filterList: text('Filter reminders by a specific list name.'),
-      showCompleted: {
-        ...flag('Include completed reminders in the results.'),
-        default: false,
-      },
+      showCompleted: flag(
+        'Include completed reminders in the results. Default false.',
+      ),
       search: text(
         'A search term to filter reminders by title or notes (applied in TS after fetch).',
       ),
@@ -225,6 +245,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
       filterTags: strings(
         'Filter reminders by tags (must have ALL specified tags). Example: ["work", "urgent"]',
       ),
+      ...PAGING_FIELDS,
     }),
   },
   reminders_lists_read: {
@@ -292,10 +313,10 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
   },
   calendar_read: {
     description:
-      'Find calendar events in a date range, or read one by id with notes and attendees. Without dates it covers the next 14 days. To compare times use startDateISO and endDateISO. For a repeating event, id returns the first occurrence; for another one use a narrow date range. For tasks use reminders_read.',
+      'Find calendar events in a date range, or read one by id with notes and attendees. Without dates it covers the next 14 days. Results are paged: use page.total for counts. To compare times use startDateISO and endDateISO. For a repeating event, id returns the first occurrence; for another one use a narrow date range with detail full. For tasks use reminders_read.',
     inputSchema: input({
       id: text(
-        'Event ID. Resolves the event directly through EventKit and needs no date range.',
+        'Event ID. Returns this one event in full. Send no other field.',
       ),
       startDate: text(
         "Start of the range: 'YYYY-MM-DD', 'YYYY-MM-DD HH:mm:ss', or ISO 8601. The CLI uses date-only bounds, so any time or timezone is truncated to the date prefix. If omitted and endDate is omitted, defaults to today; if only endDate is provided, startDate defaults to a 14-day window ending at that bound.",
@@ -312,6 +333,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
         enum: ['not-supported', 'busy', 'free', 'tentative', 'unavailable'],
         description: 'Filter events by availability.',
       },
+      ...PAGING_FIELDS,
     }),
   },
   calendar_calendars_read: {

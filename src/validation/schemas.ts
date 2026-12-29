@@ -1,5 +1,5 @@
 import { z } from 'zod/v3';
-import { VALIDATION } from '../utils/constants.js';
+import { CURSOR_PATTERN, RESPONSE, VALIDATION } from '../utils/constants.js';
 import { parseReminderDueDate } from '../utils/reminderDateParser.js';
 import { describeUnknownField } from './unknownFields.js';
 
@@ -642,11 +642,36 @@ export const CreateReminderSchema = z
     }
   });
 
+// No Zod defaults: a filled-in default would count as a field next to `id`.
+const PagingFields = {
+  limit: z.number().int().min(1).max(RESPONSE.MAX_LIMIT).optional(),
+  cursor: z
+    .string()
+    .regex(CURSOR_PATTERN, 'Use page.nextCursor from the previous result.')
+    .optional(),
+  detail: z.enum(['concise', 'full']).optional(),
+};
+
+function checkIdAlone(value: { id?: string }, ctx: z.RefinementCtx): void {
+  const { id, ...others } = value;
+  if (
+    id !== undefined &&
+    Object.values(others).some((other) => other !== undefined)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['id'],
+      message:
+        'Send id without other fields. A read by id always returns the full record.',
+    });
+  }
+}
+
 export const ReadRemindersSchema = z
   .object({
     id: SafeIdSchema.optional(),
     filterList: SafeListNameSchema,
-    showCompleted: z.boolean().optional().default(false),
+    showCompleted: z.boolean().optional(),
     search: SafeSearchSchema,
     dueWithin: DueWithinEnum,
     filterPriority: PriorityFilterEnum,
@@ -655,9 +680,11 @@ export const ReadRemindersSchema = z
     filterTags: TagArraySchema,
     startDate: SafeDateSchema,
     endDate: SafeDateSchema,
+    ...PagingFields,
   })
   .strict()
   .superRefine((value, ctx) => {
+    checkIdAlone(value, ctx);
     if (!value.startDate || !value.endDate) return;
     // `parseReminderDueDate` interprets a bare `YYYY-MM-DD` as local midnight,
     // matching how the window bounds are resolved downstream. `Date.parse`
@@ -760,14 +787,17 @@ export const CreateCalendarEventSchema = z.strictObject({
   availability: WritableAvailabilitySchema,
 });
 
-export const ReadCalendarEventsSchema = z.strictObject({
-  id: SafeIdSchema.optional(),
-  filterCalendar: SafeListNameSchema,
-  search: SafeSearchSchema,
-  availability: AvailabilitySchema,
-  startDate: SafeDateSchema,
-  endDate: SafeDateSchema,
-});
+export const ReadCalendarEventsSchema = z
+  .strictObject({
+    id: SafeIdSchema.optional(),
+    filterCalendar: SafeListNameSchema,
+    search: SafeSearchSchema,
+    availability: AvailabilitySchema,
+    startDate: SafeDateSchema,
+    endDate: SafeDateSchema,
+    ...PagingFields,
+  })
+  .superRefine(checkIdAlone);
 
 /**
  * Attendee addresses for an invitation. Deliberately shape-checked rather than
