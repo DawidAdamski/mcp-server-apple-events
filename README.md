@@ -45,7 +45,19 @@ For access to the most recent synchronized snapshot on Linux or another Mac, see
 - **Xcode Command Line Tools** (only when building from source)
 - **pnpm** (recommended)
 
-The repository includes a pre-built, universal, code-signed `bin/event` binary, so building the TypeScript needs neither Xcode nor a Swift toolchain. You need them only to rebuild `bin/event`.
+## Install a release
+
+A [release](https://github.com/DawidAdamski/mcp-server-apple-events/releases) contains the built macOS helper, so it needs neither Xcode nor pnpm. Replace the version with the one you want:
+
+```bash
+npm install -g https://github.com/DawidAdamski/mcp-server-apple-events/releases/download/v2.0.0-alpha.0/apple-events-mcp.tgz
+```
+
+Then use `apple-events-mcp` as the command in your MCP client. An app may not find it without the full path, which `which apple-events-mcp` shows.
+
+The helper has an ad-hoc signature, not an Apple Developer ID. `SOURCES.txt` in the release names the exact commits it was built from.
+
+To build from source instead, continue below. The repository does not contain the built helper, so this needs the Command Line Tools with Swift 6.3 or later.
 
 ## Quick Start
 
@@ -433,6 +445,10 @@ pnpm exec biome check   # lint + format
 
 The CLI entry point walks up to ten directories to find `package.json`, so the server can start from nested paths (e.g. `dist/` or editor task runners) without losing `bin/event`. Keep the manifest reachable within that depth if you customize the folder layout.
 
+### Release
+
+Set the version in `package.json`, then push a tag with the same version, such as `v2.0.0`. The **Release** workflow builds and tests the package on macOS, and publishes it as a GitHub release. A version with a hyphen, such as `2.0.0-alpha.0`, becomes a prerelease. Nothing goes to npm.
+
 ### Review a macOS PR build
 
 The **macOS package checks** workflow builds the PR head and the exact
@@ -448,7 +464,7 @@ integrity only. Review the PR before running any downloaded code.
 ```bash
 tar -xzf apple-events-mcp.tgz package/bin/event
 shasum -a 256 -c SHA256SUMS
-lipo -verify_arch arm64 x86_64 package/bin/event
+lipo -archs package/bin/event
 codesign --verify --strict --all-architectures package/bin/event
 ```
 

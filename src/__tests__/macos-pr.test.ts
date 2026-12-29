@@ -12,7 +12,9 @@ import { join, resolve } from 'node:path';
 describe('macOS pull request checks', () => {
   it('checks every PR with read permissions and no persisted credentials', () => {
     const workflow = readFileSync('.github/workflows/macos-pr.yml', 'utf8');
-    expect(workflow).toMatch(/^on: pull_request$/m);
+    expect(workflow).toMatch(
+      /^on:\n {2}pull_request:\n(?: {2}#.*\n)? {2}workflow_dispatch:\n {2}workflow_call:$/m,
+    );
     expect(workflow).toMatch(/^permissions:\n {2}contents: read$/m);
     expect(workflow).not.toMatch(
       /: write\b|secrets\.|npm publish|git push|pull_request_target/,
@@ -30,10 +32,9 @@ describe('macOS pull request checks', () => {
     );
     const builds = workflow.split('pnpm run build:event');
     expect(builds).toHaveLength(2);
-    for (const part of builds)
-      expect(part).toContain('bash scripts/check-universal-event.sh');
+    expect(builds[1]).toContain('bash scripts/check-universal-event.sh');
     expect(readFileSync('scripts/check-universal-event.sh', 'utf8')).toContain(
-      'lipo bin/event -verify_arch arm64 x86_64',
+      'lipo -archs bin/event',
     );
     expect(workflow).toContain('actions/upload-artifact@');
   });

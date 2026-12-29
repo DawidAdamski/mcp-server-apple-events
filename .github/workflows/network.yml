@@ -34,6 +34,8 @@ jobs:
           pnpm exec biome check
           pnpm exec tsc --noEmit --project tsconfig.json
           pnpm audit
+          # Only macOS can build the helper. The package test needs its path.
+          mkdir -p bin && touch bin/event
           pnpm exec jest --runInBand --testPathIgnorePatterns='(/src/e2e\.test\.ts$|\.(integration|corpus)\.test\.ts$)'
       - name: Fetch the reference Swift codecs only for the interoperability test
         if: runner.os == 'macOS'

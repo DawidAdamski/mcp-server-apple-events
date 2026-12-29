@@ -4,7 +4,8 @@ set -euo pipefail
 test -x bin/event && test ! -L bin/event
 scratch=$(mktemp -d)
 trap 'rm -f "$scratch/event-arm64" "$scratch/event-x86_64"; rmdir "$scratch"' EXIT
-lipo bin/event -verify_arch arm64 x86_64
+# Newer Xcode versions no longer accept `lipo -verify_arch` with two names.
+[[ $(lipo -archs bin/event) == "x86_64 arm64" || $(lipo -archs bin/event) == "arm64 x86_64" ]]
 codesign --verify --strict --all-architectures bin/event
 for arch in arm64 x86_64; do
   slice="$scratch/event-$arch"

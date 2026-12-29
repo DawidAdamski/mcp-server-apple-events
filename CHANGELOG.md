@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `isCompleted`, and read the reminder by `id`.
 - **Breaking:** `reminders_read` and `calendar_read` return pages of concise records, sorted by time. Use `page.nextCursor` for the next page and `detail: "full"` for every field. A read by `id` accepts no other field.
+- The repository no longer contains the built `bin/event`. Install a release, or build it with `pnpm build:event`.
 - The server instructions no longer repeat the tool list.
 - Tool and field descriptions are shorter and say when to use another tool.
 - **Breaking:** fields have the same names and formats in input and output: `list`, `calendar`, `notes`, `isCompleted`, `timeZone`, `tags`, a word for `priority`, and minutes for `alarms`. `clearAlarms` is removed; send an empty `alarms` array. The README lists every change.
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A version tag builds the package on macOS and publishes it as a GitHub release.
 - Every tool publishes an `outputSchema`.
 - Write reminder location alarms with `locationTrigger`. Remove them with `clearLocationTrigger` on update. Time alerts are controlled independently.
 - **Reminder alarms are writable** — `reminders_write` accepts `alarms` (minutes before the due date, `0` = at the due time) on create and update, plus `addAlarms` on update. A timed reminder does not notify without an alarm.

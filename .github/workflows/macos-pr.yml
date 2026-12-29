@@ -1,12 +1,16 @@
 name: macOS package checks
 
-on: pull_request
+on:
+  pull_request:
+  # Runs the same checks on a branch by hand, and before a release.
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-package-pr-${{ github.event.pull_request.number }}
+  group: macos-package-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,14 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       # Accept the gitlink, never a PR-controlled submodule URL.
       - name: Identify the exact source revisions
         id: sources
         env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$PR_HEAD"
@@ -66,23 +70,17 @@ jobs:
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Check the committed helper and record its digest
-        run: |
-          bash scripts/check-universal-event.sh
-          shasum -a 256 bin/event
-
-      - name: Build the server and replace the checked-in helper from source
+      - name: Build the server and the helper from source
         run: |
           set -euo pipefail
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm audit
           pnpm exec biome check
+          pnpm exec eslint .
           pnpm exec tsc --noEmit --project tsconfig.json
           pnpm run build:ts
-          mv bin/event "$RUNNER_TEMP/checked-in-event"
           pnpm run build:event
           bash scripts/check-universal-event.sh
-          test "$(bin/event --version)" = "$("$RUNNER_TEMP/checked-in-event" --version)"
 
       - name: Run isolated Swift parser, model and process tests
         env:
@@ -103,13 +101,15 @@ jobs:
 
       - name: Install the local npm tarball and record its exact inputs
         env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
           EVENT_HEAD: ${{ steps.sources.outputs.event }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$PR_HEAD"
           test "$(git -C vendor/event rev-parse HEAD)" = "$EVENT_HEAD"
           git diff --exit-code HEAD -- scripts src package.json pnpm-lock.yaml
+          # The patches of this repository must be the only change to the helper.
+          git -C vendor/event apply --reverse "$PWD"/scripts/event-patches/*.patch
           git -C vendor/event diff --exit-code HEAD -- Sources Package.swift Package.resolved
           out="$RUNNER_TEMP/verified"
           prefix="$RUNNER_TEMP/installed"
@@ -140,7 +140,7 @@ jobs:
       - name: Upload verification files for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          name: macos-package
           path: |
             ${{ runner.temp }}/verified/apple-events-mcp.tgz
             ${{ runner.temp }}/verified/SOURCES.txt
