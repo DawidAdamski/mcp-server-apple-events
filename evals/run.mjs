@@ -201,84 +201,94 @@ function runClaude(args, cwd) {
   });
 }
 
+const serverConfig = (resultFile) => ({
+  mcpServers: {
+    apple: {
+      command: process.execPath,
+      args: [join(EVALS, 'server.mjs')],
+      env: { EVAL_RESULT_FILE: resultFile, TZ: TIME_ZONE },
+    },
+  },
+});
+
+const claudeArgs = ({ prompt, model, configFile, day }) => [
+  '-p',
+  prompt,
+  '--model',
+  model,
+  '--setting-sources=',
+  '--strict-mcp-config',
+  '--mcp-config',
+  configFile,
+  '--tools',
+  '',
+  '--allowedTools',
+  'mcp__apple__*',
+  '--no-session-persistence',
+  '--system-prompt',
+  systemPrompt(day),
+  '--output-format',
+  'stream-json',
+  '--verbose',
+];
+
+/** Why a trial says nothing about the server, or undefined. */
+function trialProblem(cli, { init, result }, record) {
+  if (cli.timedOut) return 'timeout';
+  const problem = sessionProblem(init);
+  if (problem) return problem;
+  if (cli.code !== 0 || !result || result.is_error)
+    return `claude failed (exit ${cli.code}): ${result?.result ?? cli.stderr}`;
+  return record ? undefined : 'no result file';
+}
+
+function measure(calls, result) {
+  const usage = result?.usage ?? {};
+  return {
+    calls: calls.length,
+    errors: calls.filter((c) => c.isError).length,
+    unsupported: calls.filter((c) => c.unsupported).length,
+    resultChars: total(calls, 'resultChars'),
+    inputTokens:
+      (usage.input_tokens ?? 0) +
+      (usage.cache_creation_input_tokens ?? 0) +
+      (usage.cache_read_input_tokens ?? 0),
+    outputTokens: usage.output_tokens ?? 0,
+    seconds: Math.round((result?.duration_ms ?? 0) / 100) / 10,
+    costUsd: result?.total_cost_usd ?? 0,
+  };
+}
+
 async function runTrial(task, model) {
   const directory = mkdtempSync(join(tmpdir(), 'apple-evals-'));
   const cwd = join(directory, 'work');
   const resultFile = join(directory, 'result.json');
   const configFile = join(directory, 'mcp.json');
-  mkdirSync(cwd);
   const day = today();
   const date = dateFrom(day);
-  writeFileSync(
-    configFile,
-    JSON.stringify({
-      mcpServers: {
-        apple: {
-          command: process.execPath,
-          args: [join(EVALS, 'server.mjs')],
-          env: { EVAL_RESULT_FILE: resultFile, TZ: TIME_ZONE },
-        },
-      },
-    }),
-  );
   try {
+    mkdirSync(cwd);
+    writeFileSync(configFile, JSON.stringify(serverConfig(resultFile)));
+    const prompt = task.prompt(date);
     const cli = await runClaude(
-      [
-        '-p',
-        task.prompt(date),
-        '--model',
-        model,
-        '--setting-sources=',
-        '--strict-mcp-config',
-        '--mcp-config',
-        configFile,
-        '--tools',
-        '',
-        '--allowedTools',
-        'mcp__apple__*',
-        '--no-session-persistence',
-        '--system-prompt',
-        systemPrompt(day),
-        '--output-format',
-        'stream-json',
-        '--verbose',
-      ],
+      claudeArgs({ prompt, model, configFile, day }),
       cwd,
     );
-    const { init, result } = parseStream(cli.stdout);
+    const session = parseStream(cli.stdout);
     const record = existsSync(resultFile)
       ? JSON.parse(readFileSync(resultFile, 'utf8'))
       : undefined;
-    const problem = cli.timedOut
-      ? 'timeout'
-      : (sessionProblem(init) ??
-        (cli.code !== 0 || !result || result.is_error
-          ? `claude failed (exit ${cli.code}): ${result?.result ?? cli.stderr}`
-          : !record
-            ? 'no result file'
-            : undefined));
+    const problem = trialProblem(cli, session, record);
     const verdict = problem
       ? { pass: false, reason: problem }
-      : task.verify({ ...record, answer: result.result ?? '', date });
-    const calls = record?.calls ?? [];
-    const usage = result?.usage ?? {};
+      : task.verify({ ...record, answer: session.result.result ?? '', date });
     return {
       problem,
       stdout: cli.stdout,
       trial: {
         task: task.id,
         ...verdict,
-        calls: calls.length,
-        errors: calls.filter((c) => c.isError).length,
-        unsupported: calls.filter((c) => c.unsupported).length,
-        resultChars: total(calls, 'resultChars'),
-        inputTokens:
-          (usage.input_tokens ?? 0) +
-          (usage.cache_creation_input_tokens ?? 0) +
-          (usage.cache_read_input_tokens ?? 0),
-        outputTokens: usage.output_tokens ?? 0,
-        seconds: Math.round((result?.duration_ms ?? 0) / 100) / 10,
-        costUsd: result?.total_cost_usd ?? 0,
+        ...measure(record?.calls ?? [], session.result),
       },
     };
   } finally {
@@ -289,44 +299,27 @@ async function runTrial(task, model) {
 const git = (...args) =>
   execFileSync('git', args, { cwd: EVALS, encoding: 'utf8' }).trim();
 
-async function main() {
-  const { values } = parseArgs({
-    options: {
-      label: { type: 'string' },
-      model: { type: 'string', default: 'claude-sonnet-5-6' },
-      trials: { type: 'string', default: '3' },
-      parallel: { type: 'string', default: '4' },
-      task: { type: 'string', multiple: true },
-      compare: { type: 'boolean' },
-    },
-    allowPositionals: true,
-  });
-  if (values.compare) {
-    const files = process.argv.slice(2).filter((a) => a !== '--compare');
-    if (files.length !== 2) throw new Error('--compare needs two files.');
-    const [a, b] = files.map((f) => JSON.parse(readFileSync(f, 'utf8')));
-    console.log(compareReport(a, b));
-    return;
-  }
+function printComparison(files) {
+  if (files.length !== 2) throw new Error('--compare needs two files.');
+  const [a, b] = files.map((f) => JSON.parse(readFileSync(f, 'utf8')));
+  console.log(compareReport(a, b));
+}
 
-  const { label, model } = values;
-  if (!label || !/^[\w.-]+$/.test(label))
-    throw new Error('--label <name> is required.');
-  const [trials, parallel] = ['trials', 'parallel'].map((name) => {
-    const value = Number(values[name]);
-    if (!Number.isInteger(value) || value < 1)
-      throw new Error(`--${name} must be a positive integer.`);
-    return value;
-  });
-  const unknown = values.task?.filter((id) => !TASKS.some((t) => t.id === id));
+function positiveInteger(name, text) {
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < 1)
+    throw new Error(`--${name} must be a positive integer.`);
+  return value;
+}
+
+function selectTasks(ids) {
+  const unknown = ids?.filter((id) => !TASKS.some((t) => t.id === id));
   if (unknown?.length) throw new Error(`Unknown task: ${unknown.join(', ')}`);
-  const tasks = TASKS.filter((t) => !values.task || values.task.includes(t.id));
-  const file = join(RESULTS, `${label}.json`);
-  const directory = join(RESULTS, label);
-  if (existsSync(file) || existsSync(directory))
-    throw new Error(`Label ${label} already exists.`);
+  return TASKS.filter((t) => !ids || ids.includes(t.id));
+}
 
-  const run = {
+function newRun(label, model) {
+  return {
     label,
     model,
     cliVersion: execFileSync('claude', ['--version'], {
@@ -337,16 +330,10 @@ async function main() {
     date: today(),
     trials: [],
   };
+}
 
-  const preflight = await runTrial(TASKS[0], model);
-  if (preflight.problem || !preflight.trial.calls) {
-    console.error(
-      `Preflight failed: ${preflight.problem ?? 'the model called no tool'}`,
-    );
-    process.exitCode = 2;
-    return;
-  }
-
+/** Runs every trial, and saves after each one so that a stop loses little. */
+async function runTrials(run, { tasks, trials, parallel, file, directory }) {
   mkdirSync(join(directory, 'held-out'), { recursive: true });
   const queue = tasks.flatMap((task) =>
     Array.from({ length: trials }, (_, i) => ({ task, n: i + 1 })),
@@ -357,7 +344,7 @@ async function main() {
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const { task, n } = job;
-      const { trial, stdout } = await runTrial(task, model);
+      const { trial, stdout } = await runTrial(task, run.model);
       const folder = join(directory, task.heldOut ? 'held-out' : '');
       writeFileSync(join(folder, `${task.id}-${n}.jsonl`), stdout);
       run.trials.push({ ...trial, n });
@@ -370,6 +357,45 @@ async function main() {
     }
   };
   await Promise.all(Array.from({ length: parallel }, worker));
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    options: {
+      label: { type: 'string' },
+      model: { type: 'string', default: 'claude-sonnet-5-6' },
+      trials: { type: 'string', default: '3' },
+      parallel: { type: 'string', default: '4' },
+      task: { type: 'string', multiple: true },
+      compare: { type: 'boolean' },
+    },
+    allowPositionals: true,
+  });
+  if (values.compare) return printComparison(positionals);
+
+  const { label, model } = values;
+  if (!label || !/^[\w.-]+$/.test(label))
+    throw new Error('--label <name> is required.');
+  const plan = {
+    trials: positiveInteger('trials', values.trials),
+    parallel: positiveInteger('parallel', values.parallel),
+    tasks: selectTasks(values.task),
+    file: join(RESULTS, `${label}.json`),
+    directory: join(RESULTS, label),
+  };
+  if (existsSync(plan.file) || existsSync(plan.directory))
+    throw new Error(`Label ${label} already exists.`);
+
+  const run = newRun(label, model);
+  const preflight = await runTrial(TASKS[0], model);
+  if (preflight.problem || !preflight.trial.calls) {
+    console.error(
+      `Preflight failed: ${preflight.problem ?? 'the model called no tool'}`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+  await runTrials(run, plan);
   console.log(report(run));
 }
 

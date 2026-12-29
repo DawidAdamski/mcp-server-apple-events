@@ -12,7 +12,7 @@ import type { ConfirmPolicy, ToolArguments } from '../types/index.js';
 import { MESSAGES } from '../utils/constants.js';
 import { handleAsyncOperation } from '../utils/errorHandling.js';
 import { ValidationError, validateInput } from '../validation/schemas.js';
-import { describeValues } from './describe.js';
+import { type Description, describeValues } from './describe.js';
 import { type Effect, REGISTRY, TOOLS, type ToolEntry } from './registry.js';
 
 export type Outcome =
@@ -74,6 +74,42 @@ function approvalRule(
   return policy === 'destructive' ? 'always' : 'never';
 }
 
+interface Question extends Required<Pick<CallOptions, 'approve'>> {
+  name: string;
+  rule: 'always' | 'if-attendees';
+  describe: () => Promise<Description>;
+  signal: AbortSignal | undefined;
+}
+
+/** Returns the refusal, or undefined when nothing stops the call. */
+async function askPerson({
+  name,
+  rule,
+  describe,
+  approve,
+  signal,
+}: Question): Promise<CallToolResult | undefined> {
+  // An empty text means that nothing stops the call.
+  const answer = await handleAsyncOperation(async () => {
+    const { text, key, hasAttendees } = await describe();
+    if (rule === 'if-attendees' && !hasAttendees) return '';
+    if (signal?.aborted) return '';
+
+    const outcome = await approve(text);
+    if (signal?.aborted) return '';
+    if (outcome !== 'approved') return createErrorResponse(REFUSALS[outcome]);
+
+    // The person approved this text, so the item must still match it.
+    const now = await describe().catch(() => undefined);
+    return now?.key === key
+      ? ''
+      : createErrorResponse(
+          'The item changed while waiting for approval. Nothing was changed. Read it again.',
+        );
+  }, `check ${name}`);
+  return answer.isError ? answer : undefined;
+}
+
 // Without options every change is refused.
 export async function handleToolCall(
   name: string,
@@ -129,27 +165,15 @@ export async function handleToolCall(
     return run();
   }
 
-  const describe = async () =>
-    operation.describe?.(fields) ?? describeValues(name, action, values);
-  // An empty text means that nothing stops the call.
-  const refusal = await handleAsyncOperation(async () => {
-    const { text, key, hasAttendees } = await describe();
-    if (rule === 'if-attendees' && !hasAttendees) return '';
-    if (signal?.aborted) return '';
-
-    const outcome = await approve(text);
-    if (signal?.aborted) return '';
-    if (outcome !== 'approved') return createErrorResponse(REFUSALS[outcome]);
-
-    // The person approved this text, so the item must still match it.
-    const now = await describe().catch(() => undefined);
-    return now?.key === key
-      ? ''
-      : createErrorResponse(
-          'The item changed while waiting for approval. Nothing was changed. Read it again.',
-        );
-  }, `check ${name}`);
-  return refusal.isError ? refusal : run();
+  const refusal = await askPerson({
+    name,
+    rule,
+    describe: async () =>
+      operation.describe?.(fields) ?? describeValues(name, action, values),
+    approve,
+    signal,
+  });
+  return refusal ?? run();
 }
 
 export { TOOLS };
