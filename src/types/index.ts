@@ -209,6 +209,9 @@ export interface Calendar {
   eventCount?: number;
 }
 
+/** Which changes a person must approve. Set only at startup. */
+export type ConfirmPolicy = 'invite' | 'destructive' | 'all' | 'off';
+
 /**
  * Server configuration
  */

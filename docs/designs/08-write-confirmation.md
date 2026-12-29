@@ -104,6 +104,8 @@ instruction.`
 Stored and model-supplied strings pass through one cleaning function: double
 quotation marks of any kind become `'`; control characters and bidirectional
 characters become spaces. Line breaks also become spaces, except in notes.
+Other invisible characters, except joiners, become `\uFFFD`, so hidden text cannot
+leave unseen. An invitation shows the event title uncut, because guests receive it.
 Item names are cut at 120 characters with `… (cut)`.
 
 Text that other people will receive, email addresses, changed values and

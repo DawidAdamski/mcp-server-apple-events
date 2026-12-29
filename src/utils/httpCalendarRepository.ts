@@ -318,20 +318,36 @@ export class HttpCalendarRepository implements ICalendarRepository {
     });
   }
 
-  async deleteEvent(id: string, span?: 'this-event' | 'future-events') {
+  async checkDeleteEvent(id: string, span?: 'this-event' | 'future-events') {
     if (span === 'future-events')
       throw new NotSupportedInThisModeError('Deleting future occurrences');
     const event = await this.load(id);
     if (event.recurrenceRules?.length)
       throw new NotSupportedInThisModeError('Deleting a recurring event');
+    return mapSyncedEvent(event);
+  }
+
+  async deleteEvent(id: string, span?: 'this-event' | 'future-events') {
+    await this.checkDeleteEvent(id, span);
     await this.client.delete(entity, id);
   }
 
-  async addAttendees(_id: string, _emails: string[]): Promise<never> {
+  async checkInvite(_id: string): Promise<never> {
     throw new NotSupportedInThisModeError('Inviting attendees');
   }
 
-  async exceptOccurrence(_id: string, _occurrenceDate: string): Promise<never> {
+  async checkExceptOccurrence(
+    _id: string,
+    _occurrenceDate: string,
+  ): Promise<never> {
     throw new NotSupportedInThisModeError('Editing a single occurrence');
+  }
+
+  async addAttendees(id: string, _emails: string[]): Promise<never> {
+    return this.checkInvite(id);
+  }
+
+  async exceptOccurrence(id: string, occurrenceDate: string): Promise<never> {
+    return this.checkExceptOccurrence(id, occurrenceDate);
   }
 }

@@ -26,7 +26,7 @@ Feature: User authorization for Calendar and Reminders writes
 
   Scenario: Confirmation is bound to one operation
     Given the client supports form elicitation
-    When the user accepts and explicitly confirms the displayed tool arguments
+    When the user accepts and explicitly confirms the displayed question
     Then exactly that operation is dispatched once
     And the next write requires a new confirmation
 
@@ -43,6 +43,17 @@ Feature: User authorization for Calendar and Reminders writes
       | accept with false        |
       | accept with string true  |
       | transport failure        |
+
+  Scenario: The question names the item
+    Given the client supports form elicitation
+    When the host asks to delete a reminder by its identifier
+    Then the question shows the title and the list of that reminder
+    And quotation marks and hidden characters in the title cannot imitate the question
+
+  Scenario: The item changes while the question is open
+    Given the user is looking at a question about a reminder
+    When the reminder is renamed and the user then approves
+    Then nothing is deleted
 
   Scenario: Read-only access remains available
     Given the client cannot request user confirmation

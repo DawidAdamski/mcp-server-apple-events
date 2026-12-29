@@ -458,6 +458,7 @@ describe('D1 reminder lists', () => {
       await expect(
         test.repository.deleteReminderList('Work'),
       ).rejects.toThrow();
+      await expect(test.repository.checkDeleteList('Work')).rejects.toThrow();
       expect(test.client.push).not.toHaveBeenCalled();
       expect(test.client.delete).not.toHaveBeenCalled();
     }

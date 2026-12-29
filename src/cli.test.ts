@@ -60,16 +60,23 @@ describe('built CLI', () => {
           ? 'Every write requires explicit user confirmation'
           : 'Server write confirmation is disabled',
       );
-      // Neither call reaches an account: the first lacks an approval, and the
-      // second lacks a title.
+      // Neither call reaches an account: the first lacks an approval and has no
+      // lookup before the question, and the second lacks a title.
       const result = await client.callTool(
         required
-          ? { name: 'reminders_delete', arguments: { id: 'no-such-id' } }
+          ? {
+              name: 'reminders_subtasks_write',
+              arguments: {
+                action: 'delete',
+                reminderId: 'no-such-id',
+                subtaskId: 'aa',
+              },
+            }
           : { name: 'reminders_write', arguments: { action: 'create' } },
       );
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result)).toContain(
-        required ? 'confirmation' : 'title',
+        required ? 'cannot ask for it' : 'title',
       );
       expect(diagnostic.includes('write confirmation is disabled')).toBe(
         !required,

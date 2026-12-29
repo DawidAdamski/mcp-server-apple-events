@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `completed`, and read the reminder by `id`.
 - Arguments are validated before the server asks for confirmation.
+- With `--require-write-confirmation`, the question names the item and shows what other people will receive. The server waits 300 seconds for an answer, and refuses if the item changed in the meantime or the text is too long to show.
+- Deleting one occurrence is refused when the event does not repeat or `occurrenceDate` has no time.
 - Independent fork of FradSer/mcp-server-apple-events, renamed to `apple-events-mcp`. It is marked private and is not published to npm.
 
 ### Fixed

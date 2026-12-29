@@ -1,6 +1,14 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import type { ConfirmPolicy } from '../types/index.js';
+import { CliUserError } from '../utils/errorHandling.js';
+import { getRepositories } from '../utils/repositoryFactory.js';
+import { describeValues } from './describe.js';
 import * as handlers from './handlers/index.js';
-import { handleToolCall, TOOLS } from './index.js';
+import { handleToolCall, type Outcome, TOOLS } from './index.js';
+
+jest.mock('../utils/repositoryFactory.js', () => ({
+  getRepositories: jest.fn(),
+}));
 
 jest.mock('./handlers/index.js', () => ({
   handleReadReminders: jest.fn(),
@@ -117,13 +125,56 @@ const CHANGES = [
 
 const mocks = Object.values(handlers).filter(jest.isMockFunction);
 
+const other = {
+  url: 'mailto:a@example.com',
+  status: 'accepted',
+  role: 'required',
+  type: 'person',
+  isCurrentUser: false,
+};
+const event = {
+  id: '1',
+  title: 'Event',
+  calendar: 'Work',
+  ...times,
+  isAllDay: false,
+};
+const item = { id: '1', title: 'Raport', list: 'Dom' };
+
+const reminder = {
+  findReminderById: jest.fn(),
+  findReminders: jest.fn(),
+  checkDeleteList: jest.fn(),
+};
+const calendar = {
+  findEventById: jest.fn(),
+  checkInvite: jest.fn(),
+  checkDeleteEvent: jest.fn(),
+};
+
 describe('handleToolCall', () => {
-  const confirm = jest.fn<Promise<boolean>, [string, object]>();
+  const approve = jest.fn<Promise<Outcome>, [string]>();
+  const ask = (policy: ConfirmPolicy = 'all', signal?: AbortSignal) => ({
+    policy,
+    approve,
+    signal,
+  });
 
   beforeEach(() => {
-    jest.clearAllMocks();
-    confirm.mockResolvedValue(true);
+    jest.resetAllMocks();
+    approve.mockResolvedValue('approved');
     for (const handler of mocks) handler.mockResolvedValue(success);
+    reminder.findReminderById.mockResolvedValue(item);
+    reminder.findReminders.mockResolvedValue([]);
+    reminder.checkDeleteList.mockResolvedValue({ id: 'l', title: 'Old' });
+    calendar.findEventById.mockResolvedValue(event);
+    calendar.checkInvite.mockResolvedValue(event);
+    calendar.checkDeleteEvent.mockResolvedValue(event);
+    jest
+      .mocked(getRepositories)
+      .mockReturnValue({ reminder, calendar } as unknown as ReturnType<
+        typeof getRepositories
+      >);
   });
 
   const expectNothingRan = () => {
@@ -136,38 +187,187 @@ describe('handleToolCall', () => {
   });
 
   it.each(READS)('%s runs without asking', async (name, args, handler) => {
-    expect(await handleToolCall(name, args, confirm)).toBe(success);
+    expect(await handleToolCall(name, args, ask())).toBe(success);
     expect(handler).toHaveBeenCalledWith(args);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
   });
 
   it.each(
     CHANGES,
-  )('%s %j asks once, then runs', async (name, args, handler) => {
-    expect(await handleToolCall(name, args, confirm)).toBe(success);
-    expect(confirm).toHaveBeenCalledTimes(1);
-    expect(confirm).toHaveBeenCalledWith(name, args);
+  )('%s %j asks once under all, then runs', async (name, args, handler) => {
+    expect(await handleToolCall(name, args, ask())).toBe(success);
+    expect(approve).toHaveBeenCalledTimes(1);
     expect(handler).toHaveBeenCalledWith(args);
   });
 
   it.each(
     CHANGES,
-  )('%s %j does nothing without approval', async (name, args) => {
-    confirm.mockResolvedValueOnce(false);
-    expect((await handleToolCall(name, args, confirm)).isError).toBe(true);
-    confirm.mockRejectedValueOnce(new Error('no form'));
-    expect((await handleToolCall(name, args, confirm)).isError).toBe(true);
+  )('%s %j runs under off without a lookup', async (name, args, handler) => {
+    jest.mocked(getRepositories).mockImplementation(() => {
+      throw new Error('lookup');
+    });
+    expect(await handleToolCall(name, args, ask('off'))).toBe(success);
+    expect(handler).toHaveBeenCalledWith(args);
+    expect(approve).not.toHaveBeenCalled();
+  });
+
+  it.each(CHANGES)('%s %j refuses without options', async (name, args) => {
     expect((await handleToolCall(name, args)).isError).toBe(true);
+    expectNothingRan();
+  });
+
+  it.each<[ConfirmPolicy, string[]]>([
+    ['invite', ['calendar_invite']],
+    [
+      'destructive',
+      [
+        'reminders_delete',
+        'reminders_lists_delete',
+        'calendar_delete',
+        'calendar_invite',
+      ],
+    ],
+  ])('%s asks only before %j', async (policy, expected) => {
+    const asked: string[] = [];
+    for (const [name, args] of CHANGES) {
+      approve.mockClear();
+      expect(await handleToolCall(name, args, ask(policy))).toBe(success);
+      if (approve.mock.calls.length > 0) asked.push(name);
+    }
+    expect(asked).toEqual(expected);
+  });
+
+  it.each<ConfirmPolicy>([
+    'invite',
+    'destructive',
+  ])('%s asks before an update of an event with attendees', async (policy) => {
+    calendar.findEventById.mockResolvedValue({ ...event, attendees: [other] });
+    const args = { action: 'update', id: '1', title: 'New' };
+    await handleToolCall('calendar_write', args, ask(policy));
+    expect(approve).toHaveBeenCalledWith(
+      expect.stringContaining('It has 1 other attendee.'),
+    );
+  });
+
+  it('shows the values of a change that has no question of its own', async () => {
+    await handleToolCall(
+      'reminders_lists_write',
+      { action: 'create', name: 'New', confirmed: true },
+      ask(),
+    );
+    expect(approve).toHaveBeenCalledWith(
+      describeValues('reminders_lists_write', 'create', { name: 'New' }).text,
+    );
+  });
+
+  it.each<[Exclude<Outcome, 'approved'>, string]>([
+    [
+      'declined',
+      'The user did not approve this action. Nothing was changed. Do not retry unless the user asks.',
+    ],
+    ['timeout', 'No answer to the approval request. Nothing was changed.'],
+    [
+      'unavailable',
+      "This action needs the user's approval, and this app cannot ask for it. Nothing was changed. The user can do it in the Calendar or Reminders app.",
+    ],
+    [
+      'too-long',
+      'The text is too long to show for approval. Nothing was changed. The user can do it in the Calendar or Reminders app.',
+    ],
+  ])('%s stops every change', async (outcome, text) => {
+    approve.mockResolvedValue(outcome);
+    for (const [name, args] of CHANGES) {
+      expect(await handleToolCall(name, args, ask())).toEqual(failure(text));
+    }
+    expect(text).not.toContain('--confirm');
+    expectNothingRan();
+  });
+
+  it.each([
+    ['renamed', { ...item, title: 'Other' }],
+    ['moved', { ...item, list: 'Praca' }],
+  ])('refuses when the item was %s while waiting', async (_what, changed) => {
+    reminder.findReminderById
+      .mockResolvedValueOnce(item)
+      .mockResolvedValueOnce(changed);
+    const result = await handleToolCall('reminders_delete', { id: '1' }, ask());
+    expect(textOf(result)).toMatch(/^The item changed while waiting/);
+    expectNothingRan();
+  });
+
+  it('refuses when the item disappeared while waiting', async () => {
+    reminder.findReminderById
+      .mockResolvedValueOnce(item)
+      .mockRejectedValueOnce(new Error('gone'));
+    const result = await handleToolCall('reminders_delete', { id: '1' }, ask());
+    expect(textOf(result)).toMatch(/^The item changed while waiting/);
+    expectNothingRan();
+  });
+
+  it('reports a failed lookup without asking', async () => {
+    reminder.findReminderById.mockRejectedValue(
+      new CliUserError('Reminder not found.'),
+    );
+    expect(
+      await handleToolCall('reminders_delete', { id: '1' }, ask()),
+    ).toEqual(failure('Reminder not found.'));
+    expect(approve).not.toHaveBeenCalled();
+    expectNothingRan();
+  });
+
+  it('does not ask or run after a cancel during the first lookup', async () => {
+    const abort = new AbortController();
+    reminder.findReminderById.mockImplementation(async () => {
+      abort.abort();
+      return item;
+    });
+    await handleToolCall(
+      'reminders_delete',
+      { id: '1' },
+      ask('all', abort.signal),
+    );
+    expect(approve).not.toHaveBeenCalled();
+    expectNothingRan();
+  });
+
+  it('does not run after a cancel while the question is open', async () => {
+    const abort = new AbortController();
+    approve.mockImplementation(async () => {
+      abort.abort();
+      return 'approved';
+    });
+    await handleToolCall(
+      'reminders_delete',
+      { id: '1' },
+      ask('all', abort.signal),
+    );
+    expectNothingRan();
+  });
+
+  it('does not run after a cancel during the second lookup', async () => {
+    const abort = new AbortController();
+    reminder.findReminderById
+      .mockResolvedValueOnce(item)
+      .mockImplementationOnce(async () => {
+        abort.abort();
+        return item;
+      });
+    await handleToolCall(
+      'reminders_delete',
+      { id: '1' },
+      ask('all', abort.signal),
+    );
+    expect(approve).toHaveBeenCalledTimes(1);
     expectNothingRan();
   });
 
   it('runs the reviewed snapshot when the caller changes the arguments', async () => {
     const args = { id: 'reviewed' };
-    await handleToolCall('reminders_delete', args, async (_name, reviewed) => {
-      expect(reviewed).toEqual({ id: 'reviewed' });
+    approve.mockImplementation(async () => {
       args.id = 'unreviewed';
-      return true;
+      return 'approved';
     });
+    await handleToolCall('reminders_delete', args, ask());
     expect(handlers.handleDeleteReminder).toHaveBeenCalledWith({
       id: 'reviewed',
     });
@@ -179,7 +379,7 @@ describe('handleToolCall', () => {
     'toString',
     'reminders_tasks',
   ])('rejects the unknown tool "%s"', async (name) => {
-    expect(await handleToolCall(name, {}, confirm)).toEqual(
+    expect(await handleToolCall(name, {}, ask())).toEqual(
       failure(`Unknown tool: ${name}`),
     );
   });
@@ -190,10 +390,10 @@ describe('handleToolCall', () => {
     [{ action: 'toString' }, 'toString'],
     [{ action: 1 }, '1'],
   ])('rejects the unknown action in %j', async (args, action) => {
-    expect(await handleToolCall('reminders_write', args, confirm)).toEqual(
+    expect(await handleToolCall('reminders_write', args, ask())).toEqual(
       failure(`Unknown reminders_write action: ${action}`),
     );
-    expect(confirm).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -229,11 +429,11 @@ describe('handleToolCall', () => {
       'nonblank targetList',
     ],
   ])('%s %j fails before asking', async (name, args, text) => {
-    const result = await handleToolCall(name, args, confirm);
+    const result = await handleToolCall(name, args, ask());
     expect(result.isError).toBe(true);
     expect(textOf(result)).toMatch(/^Input validation failed: /);
     expect(textOf(result)).toContain(text);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
     expectNothingRan();
   });
 

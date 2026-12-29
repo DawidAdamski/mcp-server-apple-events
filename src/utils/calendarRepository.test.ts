@@ -703,8 +703,12 @@ describe('CalendarRepository occurrence processing limits', () => {
     headers: new Headers(),
     body,
   });
+  const weekly = eventFixture({
+    id: 'store:ABC',
+    recurrenceRules: [{ frequency: 'weekly' }],
+  });
   const wire = (body: string) => {
-    mockJson.mockResolvedValue(eventFixture({ id: 'store:ABC' }));
+    mockJson.mockResolvedValue(weekly);
     mockRequest
       .mockResolvedValueOnce(
         reply(
@@ -731,6 +735,58 @@ describe('CalendarRepository occurrence processing limits', () => {
       appleId: 'test@example.com',
       password: 'test-only-password',
     });
+  });
+
+  it.each([
+    ['a date without a time', weekly, '2026-09-14', /needs the start time/],
+    [
+      'an event that does not repeat',
+      eventFixture({ id: 'store:ABC' }),
+      '2026-09-14 09:00:00',
+      /does not repeat/,
+    ],
+    [
+      'an event without a UID',
+      { ...weekly, id: 'ABC' },
+      '2026-09-14 09:00:00',
+      /no iCalendar UID/,
+    ],
+  ])('refuses %s in the check and in the write', async (_what, found, date, text) => {
+    mockJson.mockResolvedValue(found);
+    await expect(
+      calendarRepository.checkExceptOccurrence(found.id, date),
+    ).rejects.toThrow(text);
+    await expect(
+      calendarRepository.exceptOccurrence(found.id, date),
+    ).rejects.toThrow(text);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('checks without a network request or a write', async () => {
+    mockJson.mockResolvedValue(weekly);
+    for (const found of [
+      await calendarRepository.checkExceptOccurrence(
+        'store:ABC',
+        '2026-09-14 09:00:00',
+      ),
+      await calendarRepository.checkInvite('store:ABC'),
+      await calendarRepository.checkDeleteEvent('store:ABC'),
+    ]) {
+      expect(found.id).toBe('store:ABC');
+    }
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(mockPlain).not.toHaveBeenCalled();
+  });
+
+  it('reports missing credentials in the check', async () => {
+    mockJson.mockResolvedValue(weekly);
+    mockCredentials.mockRejectedValue(new Error('no credentials'));
+    await expect(
+      calendarRepository.checkExceptOccurrence(
+        'store:ABC',
+        '2026-09-14 09:00:00',
+      ),
+    ).rejects.toThrow('no credentials');
   });
 
   it('propagates a resource limit error without replacing or deleting the event', async () => {

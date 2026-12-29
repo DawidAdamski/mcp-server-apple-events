@@ -407,11 +407,18 @@ class CalendarRepository implements ICalendarRepository {
     return { event, updated };
   }
 
-  async exceptOccurrence(
-    id: string,
-    occurrenceDate: string,
-  ): Promise<{ event: CalendarEvent; excepted: string }> {
+  private async occurrenceTarget(id: string, occurrenceDate: string) {
+    if (!/[ T]\d{2}:\d{2}/.test(occurrenceDate)) {
+      throw new CliUserError(
+        'occurrenceDate needs the start time of the occurrence, for example 2026-02-07 10:00:00.',
+      );
+    }
     const event = await this.findEventById(id);
+    if (!event.recurrenceRules?.length) {
+      throw new CliUserError(
+        `Event '${id}' does not repeat. Delete it without occurrenceDate.`,
+      );
+    }
     const uid = icalUidFor(event);
     if (!uid) {
       throw new CliUserError(
@@ -420,7 +427,17 @@ class CalendarRepository implements ICalendarRepository {
           'occurrence excepted.',
       );
     }
-    const credentials = await resolveCalDavCredentials();
+    return { event, uid, credentials: await resolveCalDavCredentials() };
+  }
+
+  async exceptOccurrence(
+    id: string,
+    occurrenceDate: string,
+  ): Promise<{ event: CalendarEvent; excepted: string }> {
+    const { event, uid, credentials } = await this.occurrenceTarget(
+      id,
+      occurrenceDate,
+    );
     const { excepted } = await exceptOccurrenceViaCalDav({
       credentials,
       calendarName: event.calendar,
@@ -428,6 +445,22 @@ class CalendarRepository implements ICalendarRepository {
       occurrenceDate,
     });
     return { event, excepted };
+  }
+
+  async checkExceptOccurrence(
+    id: string,
+    occurrenceDate: string,
+  ): Promise<CalendarEvent> {
+    return (await this.occurrenceTarget(id, occurrenceDate)).event;
+  }
+
+  // The CLI can invite to and delete any event that it can find.
+  async checkInvite(id: string): Promise<CalendarEvent> {
+    return this.findEventById(id);
+  }
+
+  async checkDeleteEvent(id: string): Promise<CalendarEvent> {
+    return this.findEventById(id);
   }
 
   async deleteEvent(id: string, span?: EventSpan): Promise<void> {

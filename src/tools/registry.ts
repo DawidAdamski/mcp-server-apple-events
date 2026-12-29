@@ -10,6 +10,7 @@ import type { ToolArguments } from '../types/index.js';
 import type { ToolName } from '../utils/constants.js';
 import * as schemas from '../validation/schemas.js';
 import { DEFINITIONS } from './definitions.js';
+import * as questions from './describe.js';
 import * as handlers from './handlers/index.js';
 
 export type Effect = 'read' | 'write' | 'delete' | 'invite';
@@ -17,6 +18,8 @@ export type Effect = 'read' | 'write' | 'delete' | 'invite';
 export interface ToolOperation {
   schema: z.ZodTypeAny;
   handle: (args: ToolArguments) => Promise<CallToolResult>;
+  /** Checks that the call is possible and returns the question to ask. */
+  describe?: (args: unknown) => Promise<questions.Description>;
 }
 
 export type ToolEntry = {
@@ -33,10 +36,15 @@ interface Hints {
   openWorldHint: boolean;
 }
 
-const op = (
-  schema: z.ZodTypeAny,
+const op = <S extends z.ZodTypeAny>(
+  schema: S,
   handle: ToolOperation['handle'],
-): ToolOperation => ({ schema, handle });
+  describe?: (args: z.output<S>) => Promise<questions.Description>,
+): ToolOperation => ({
+  schema,
+  handle,
+  ...(describe && { describe: (args) => describe(schema.parse(args)) }),
+});
 
 const entry = (
   name: ToolName,
@@ -118,6 +126,7 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
       operation: op(
         schemas.DeleteReminderSchema,
         handlers.handleDeleteReminder,
+        questions.describeReminderDelete,
       ),
     },
   ),
@@ -125,6 +134,7 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
     operation: op(
       schemas.DeleteReminderListSchema,
       handlers.handleDeleteReminderList,
+      questions.describeListDelete,
     ),
   }),
   entry('calendar_read', 'read', READ, {
@@ -145,6 +155,7 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
       update: op(
         schemas.UpdateCalendarEventSchema,
         handlers.handleUpdateCalendarEvent,
+        questions.describeEventUpdate,
       ),
     },
   }),
@@ -152,6 +163,7 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
     operation: op(
       schemas.DeleteCalendarEventSchema,
       handlers.handleDeleteCalendarEvent,
+      questions.describeEventDelete,
     ),
   }),
   // Appends only, but a sent invitation cannot be recalled.
@@ -159,6 +171,7 @@ export const REGISTRY: ReadonlyMap<string, ToolEntry> = new Map([
     operation: op(
       schemas.InviteCalendarAttendeesSchema,
       handlers.handleInviteCalendarAttendees,
+      questions.describeInvite,
     ),
   }),
 ]);

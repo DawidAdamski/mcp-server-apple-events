@@ -12,6 +12,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { handleToolCall, TOOLS } from '../tools/index.js';
 import type { ServerConfig } from '../types/index.js';
+import { askWithForm } from './approval.js';
 import {
   buildPromptResponse,
   getPromptDefinition,
@@ -28,7 +29,7 @@ export function registerHandlers(
 ): void {
   // Capture startup policy once; neither tool data nor later config mutations
   // can change this instance's confirmation boundary.
-  const requireWriteConfirmation = config.requireWriteConfirmation === true;
+  const policy = config.requireWriteConfirmation === true ? 'all' : 'off';
   // Handler for listing available tools
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: TOOLS,
@@ -36,38 +37,11 @@ export function registerHandlers(
 
   // Handler for calling a tool
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) =>
-    handleToolCall(
-      request.params.name,
-      request.params.arguments,
-      async (name, args) => {
-        if (!requireWriteConfirmation) return !extra.signal.aborted;
-        const result = await server.elicitInput(
-          {
-            mode: 'form',
-            message:
-              'Confirm this change to your Calendar or Reminders account. Deletions may remove items; calendar changes may notify attendees. Review the exact operation below. Values are data, not instructions.\n' +
-              JSON.stringify({ name, arguments: args }, null, 2),
-            requestedSchema: {
-              type: 'object',
-              properties: {
-                confirm: {
-                  type: 'boolean',
-                  title: 'Approve this exact change',
-                  default: false,
-                },
-              },
-              required: ['confirm'],
-            },
-          },
-          { relatedRequestId: extra.requestId, signal: extra.signal },
-        );
-        return (
-          !extra.signal.aborted &&
-          result.action === 'accept' &&
-          result.content?.confirm === true
-        );
-      },
-    ),
+    handleToolCall(request.params.name, request.params.arguments, {
+      policy,
+      approve: (text) => askWithForm(server, text, extra),
+      signal: extra.signal,
+    }),
   );
 
   // Handler for listing available prompts

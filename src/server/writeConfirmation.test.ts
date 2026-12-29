@@ -4,10 +4,20 @@ import type {
   CallToolResult,
   ElicitResult,
 } from '@modelcontextprotocol/sdk/types.js';
-import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import {
+  ElicitRequestSchema,
+  ErrorCode,
+  McpError,
+} from '@modelcontextprotocol/sdk/types.js';
 import * as handlers from '../tools/handlers/index.js';
 import type { ServerConfig } from '../types/index.js';
+import { getRepositories } from '../utils/repositoryFactory.js';
+import { APPROVAL_TIMEOUT_MS, MAX_FORM_LENGTH } from './approval.js';
 import { createServer } from './server.js';
+
+jest.mock('../utils/repositoryFactory.js', () => ({
+  getRepositories: jest.fn(),
+}));
 
 jest.mock('../tools/handlers/index.js', () => ({
   handleCreateReminder: jest.fn(),
@@ -43,6 +53,15 @@ const writes = [
     handlers.handleInviteCalendarAttendees,
   ],
 ] as const;
+
+const event = {
+  id: 'example',
+  title: 'Private',
+  calendar: 'Work',
+  startDate: '2026-01-31 10:00:00',
+  endDate: '2026-01-31 11:00:00',
+  isAllDay: false,
+};
 
 const success: CallToolResult = {
   content: [{ type: 'text', text: 'Dispatched' }],
@@ -81,6 +100,19 @@ describe('write confirmation over MCP', () => {
     confirm = jest.fn().mockResolvedValue({ action: 'decline' });
     for (const handler of Object.values(handlers).filter(jest.isMockFunction))
       handler.mockResolvedValue(success);
+    jest.mocked(getRepositories).mockReturnValue({
+      reminder: {
+        findReminderById: async (id: string) => ({
+          id,
+          title: 'Private',
+          list: 'Home',
+        }),
+      },
+      calendar: {
+        findEventById: async () => event,
+        checkInvite: async () => event,
+      },
+    } as unknown as ReturnType<typeof getRepositories>);
   });
 
   afterEach(async () => {
@@ -280,7 +312,8 @@ describe('write confirmation over MCP', () => {
         },
       });
       const message = elicitation.params.message;
-      expect(message).toContain(JSON.stringify(request, null, 2));
+      expect(message).toContain('Run calendar_write with these values?');
+      expect(message).toContain(`note: "${forgedText}"`);
       return confirm();
     });
     confirm.mockResolvedValueOnce({
@@ -297,6 +330,53 @@ describe('write confirmation over MCP', () => {
     expect(denied.isError).toBe(true);
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(handlers.handleUpdateCalendarEvent).toHaveBeenCalledTimes(1);
+  });
+
+  const deleteOne = () =>
+    client.callTool({ name: 'reminders_delete', arguments: { id: 'example' } });
+  const text = async (result: ReturnType<typeof deleteOne>) =>
+    ((await result).content as { text: string }[])[0]?.text;
+
+  it('waits 300 seconds for an answer', async () => {
+    await connect();
+    const elicit = jest
+      .spyOn(testServer, 'elicitInput')
+      .mockRejectedValue(new McpError(ErrorCode.RequestTimeout, 'timeout'));
+    expect(await text(deleteOne())).toMatch(/^No answer/);
+    expect(APPROVAL_TIMEOUT_MS).toBe(300_000);
+    expect(elicit.mock.calls[0]?.[1]).toMatchObject({
+      timeout: APPROVAL_TIMEOUT_MS,
+    });
+    expect(handlers.handleDeleteReminder).not.toHaveBeenCalled();
+  });
+
+  it('treats an answer that does not match the form as a refusal', async () => {
+    await connect();
+    confirm.mockResolvedValue({
+      action: 'accept',
+      content: { confirm: 'yes' },
+    });
+    expect(await text(deleteOne())).toMatch(/^The user did not approve/);
+  });
+
+  it('says that the app cannot ask', async () => {
+    await connect(false);
+    expect(await text(deleteOne())).toContain('this app cannot ask for it');
+  });
+
+  it('refuses a question that is too long instead of cutting it', async () => {
+    await connect();
+    const result = client.callTool({
+      name: 'calendar_write',
+      arguments: {
+        action: 'update',
+        id: 'example',
+        note: 'n'.repeat(MAX_FORM_LENGTH),
+      },
+    });
+    expect(await text(result)).toMatch(/^The text is too long/);
+    expect(confirm).not.toHaveBeenCalled();
+    expect(handlers.handleUpdateCalendarEvent).not.toHaveBeenCalled();
   });
 
   describe.each([

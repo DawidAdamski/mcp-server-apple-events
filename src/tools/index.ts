@@ -4,15 +4,36 @@
  */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { ToolArguments } from '../types/index.js';
+import type { ConfirmPolicy, ToolArguments } from '../types/index.js';
 import { MESSAGES } from '../utils/constants.js';
+import { handleAsyncOperation } from '../utils/errorHandling.js';
 import { ValidationError, validateInput } from '../validation/schemas.js';
-import { REGISTRY, TOOLS, type ToolEntry } from './registry.js';
+import { describeValues } from './describe.js';
+import { type Effect, REGISTRY, TOOLS, type ToolEntry } from './registry.js';
 
-export type ConfirmWrite = (
-  name: string,
-  args: ToolArguments,
-) => Promise<boolean>;
+export type Outcome =
+  | 'approved'
+  | 'declined'
+  | 'timeout'
+  | 'unavailable'
+  | 'too-long';
+
+export interface CallOptions {
+  policy?: ConfirmPolicy;
+  /** Shows the question to a person. It must not be answerable by a model. */
+  approve?: (text: string) => Promise<Outcome>;
+  signal?: AbortSignal;
+}
+
+const IN_THE_APP =
+  'Nothing was changed. The user can do it in the Calendar or Reminders app.';
+const REFUSALS: Record<Exclude<Outcome, 'approved'>, string> = {
+  declined:
+    'The user did not approve this action. Nothing was changed. Do not retry unless the user asks.',
+  timeout: 'No answer to the approval request. Nothing was changed.',
+  unavailable: `This action needs the user's approval, and this app cannot ask for it. ${IN_THE_APP}`,
+  'too-long': `The text is too long to show for approval. ${IN_THE_APP}`,
+};
 
 /**
  * Creates an error response with the given message
@@ -30,10 +51,26 @@ function selectOperation(entry: ToolEntry, action: unknown) {
   return Object.entries(entry.actions).find(([name]) => name === action)?.[1];
 }
 
+/** Whether to ask. `if-attendees` depends on the event, so it needs a lookup. */
+function approvalRule(
+  policy: ConfirmPolicy,
+  effect: Effect,
+): 'always' | 'if-attendees' | 'never' {
+  if (effect === 'read' || policy === 'off') return 'never';
+  if (policy === 'all' || effect === 'invite') return 'always';
+  if (effect === 'write') return 'if-attendees';
+  return policy === 'destructive' ? 'always' : 'never';
+}
+
+// Without options every change is refused.
 export async function handleToolCall(
   name: string,
   args?: ToolArguments,
-  confirmWrite?: ConfirmWrite,
+  {
+    policy = 'all',
+    approve = async () => 'unavailable',
+    signal,
+  }: CallOptions = {},
 ): Promise<CallToolResult> {
   const entry = REGISTRY.get(name);
   if (!entry) return createErrorResponse(MESSAGES.ERROR.UNKNOWN_TOOL(name));
@@ -50,30 +87,45 @@ export async function handleToolCall(
   }
 
   // Never ask the user to approve a call that cannot run.
+  let values: object;
   try {
-    validateInput(operation.schema, fields);
+    values = validateInput(operation.schema, fields);
   } catch (error) {
     if (!(error instanceof ValidationError)) throw error;
     return createErrorResponse(error.message);
   }
 
-  if (entry.effect !== 'read') {
-    let confirmed = false;
-    try {
-      confirmed = (await confirmWrite?.(name, snapshot)) === true;
-    } catch {
-      return createErrorResponse(
-        'User confirmation is unavailable. No changes were made. Use a host that supports MCP form elicitation and try again.',
-      );
-    }
-    if (!confirmed) {
-      return createErrorResponse(
-        'Explicit user confirmation is required for this write. No changes were made.',
-      );
-    }
+  const rule = approvalRule(policy, entry.effect);
+  const run = async () =>
+    signal?.aborted
+      ? createErrorResponse('The call was canceled. Nothing was changed.')
+      : operation.handle(snapshot);
+  // Only an operation that can reach attendees has its own question.
+  if (rule === 'never' || (rule === 'if-attendees' && !operation.describe)) {
+    return run();
   }
 
-  return operation.handle(snapshot);
+  const describe = async () =>
+    operation.describe?.(fields) ?? describeValues(name, action, values);
+  // An empty text means that nothing stops the call.
+  const refusal = await handleAsyncOperation(async () => {
+    const { text, key, hasAttendees } = await describe();
+    if (rule === 'if-attendees' && !hasAttendees) return '';
+    if (signal?.aborted) return '';
+
+    const outcome = await approve(text);
+    if (signal?.aborted) return '';
+    if (outcome !== 'approved') return createErrorResponse(REFUSALS[outcome]);
+
+    // The person approved this text, so the item must still match it.
+    const now = await describe().catch(() => undefined);
+    return now?.key === key
+      ? ''
+      : createErrorResponse(
+          'The item changed while waiting for approval. Nothing was changed. Read it again.',
+        );
+  }, `check ${name}`);
+  return refusal.isError ? refusal : run();
 }
 
 export { TOOLS };

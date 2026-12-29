@@ -303,3 +303,24 @@ it('rejects appending display alarms to a set the Swift sync cannot represent', 
   ).rejects.toThrow(NotSupportedInThisModeError);
   expect(client.push).not.toHaveBeenCalled();
 });
+
+it('checks a deletion without making it, and refuses what the mode cannot do', async () => {
+  const { repo, client } = setup([
+    sample,
+    {
+      ...sample,
+      id: 'series',
+      recurrenceRules: [{ frequency: 'weekly' }],
+    },
+  ]);
+  expect((await repo.checkDeleteEvent('123')).title).toBe('Meeting');
+  for (const refused of [
+    () => repo.checkDeleteEvent('123', 'future-events'),
+    () => repo.checkDeleteEvent('series'),
+    () => repo.checkInvite('123'),
+    () => repo.checkExceptOccurrence('series', '2026-02-09 09:00:00'),
+  ]) {
+    await expect(refused()).rejects.toThrow(NotSupportedInThisModeError);
+  }
+  expect(client.delete).not.toHaveBeenCalled();
+});

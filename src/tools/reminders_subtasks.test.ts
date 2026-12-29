@@ -33,7 +33,7 @@ const mockRepo = reminderRepository as unknown as {
 };
 
 const callSubtaskTool = (args?: ToolArguments) =>
-  handleToolCall('reminders_subtasks_write', args, async () => true);
+  handleToolCall('reminders_subtasks_write', args, { policy: 'off' });
 
 const reminderWithoutSubtasks = {
   id: 'reminder-123',

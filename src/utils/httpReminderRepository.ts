@@ -353,6 +353,10 @@ export class HttpReminderRepository implements IReminderRepository {
     return mapList(updated);
   }
 
+  async checkDeleteList(name: string): Promise<ReminderList> {
+    return mapList(await this.emptyList(name));
+  }
+
   async deleteReminderList(name: string): Promise<void> {
     const list = await this.emptyList(name);
     await this.client.delete('reminder_lists', list.id);

@@ -435,11 +435,11 @@ class ReminderRepository implements IReminderRepository {
   }
 
   /**
-   * Resolves a list name to its EventKit identifier. `event reminders lists
+   * Resolves a list name to the list. `event reminders lists
    * update|delete` are keyed by id, not name, so we have to round-trip
    * through `lists list` whenever a caller targets a list by name.
    */
-  private async resolveListIdByName(name: string): Promise<string> {
+  private async resolveListByName(name: string): Promise<ListJSON> {
     const lists = await readEventCatalog<ListJSON>([
       'reminders',
       'lists',
@@ -455,14 +455,14 @@ class ReminderRepository implements IReminderRepository {
     if (!match) {
       throw new CliUserError(`List '${name}' not found.`);
     }
-    return match.id;
+    return match;
   }
 
   async updateReminderList(
     currentName: string,
     newName: string,
   ): Promise<ReminderList> {
-    const id = await this.resolveListIdByName(currentName);
+    const { id } = await this.resolveListByName(currentName);
     const args: string[] = ['reminders', 'lists', 'update'];
     addArg(args, '--id', id);
     addArg(args, '--name', newName);
@@ -470,8 +470,12 @@ class ReminderRepository implements IReminderRepository {
     return mapList(await executeEventCliJson<ListJSON>(args));
   }
 
+  async checkDeleteList(name: string): Promise<ReminderList> {
+    return mapList(await this.resolveListByName(name));
+  }
+
   async deleteReminderList(name: string): Promise<void> {
-    const id = await this.resolveListIdByName(name);
+    const { id } = await this.resolveListByName(name);
     const args: string[] = ['reminders', 'lists', 'delete'];
     addArg(args, '--id', id);
     await executeEventCliPlain(args);

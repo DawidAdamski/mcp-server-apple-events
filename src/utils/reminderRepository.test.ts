@@ -1076,6 +1076,18 @@ describe('ReminderRepository (event CLI backend)', () => {
   });
 
   describe('deleteReminderList', () => {
+    it('checks the list without deleting it', async () => {
+      mockJson.mockResolvedValue([{ id: 'list-1', title: 'Work' }]);
+      expect(await reminderRepository.checkDeleteList('Work')).toMatchObject({
+        id: 'list-1',
+        title: 'Work',
+      });
+      await expect(reminderRepository.checkDeleteList('None')).rejects.toThrow(
+        "List 'None' not found.",
+      );
+      expect(mockPlain).not.toHaveBeenCalled();
+    });
+
     it('resolves name→id then issues `lists delete --id <id>` via plain executor', async () => {
       mockJson.mockResolvedValueOnce([
         { id: 'list-1', title: 'Trash Me' },

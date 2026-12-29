@@ -243,6 +243,8 @@ export interface IReminderRepository {
     newName: string,
   ): Promise<ReminderList>;
   deleteReminderList(name: string): Promise<void>;
+  /** Returns the list, or throws the error that deleting it would throw. */
+  checkDeleteList(name: string): Promise<ReminderList>;
 }
 
 /**
@@ -284,4 +286,17 @@ export interface ICalendarRepository {
     id: string,
     occurrenceDate: string,
   ): Promise<{ event: CalendarEvent; excepted: string }>;
+  /*
+   * Each check returns the event, or throws an error that the matching write
+   * would throw. They change nothing, so they run before the user is asked.
+   */
+  checkInvite(id: string): Promise<CalendarEvent>;
+  checkDeleteEvent(
+    id: string,
+    span?: 'this-event' | 'future-events',
+  ): Promise<CalendarEvent>;
+  checkExceptOccurrence(
+    id: string,
+    occurrenceDate: string,
+  ): Promise<CalendarEvent>;
 }

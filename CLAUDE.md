@@ -41,11 +41,13 @@ src/
 ├── server/
 │   ├── server.ts         # MCP server setup with stdio transport
 │   ├── handlers.ts       # Request handler registration (tools, prompts)
+│   ├── approval.ts       # Asks the user through an MCP form
 │   ├── prompts.ts        # Prompt template definitions and builders
 │   └── promptAbstractions.ts
 ├── tools/
 │   ├── definitions.ts    # MCP tool schemas
 │   ├── index.ts          # Tool routing: dispatches to handlers
+│   ├── describe.ts       # Approval questions; cleans stored text
 │   └── handlers/         # Domain-specific CRUD handlers
 │       ├── reminderHandlers.ts
 │       ├── subtaskHandlers.ts
