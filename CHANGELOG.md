@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. `docs/upgrading-to-2.md` lists the new names. Move permission rules in your MCP client to them before you upgrade.
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `isCompleted`, and read the reminder by `id`.
 - **Breaking:** `reminders_read` and `calendar_read` return pages of concise records, sorted by time. Use `page.nextCursor` for the next page and `detail: "full"` for every field. A read by `id` accepts no other field.
+- The project has its own Swift helper in `helper/`. It replaces the `event` program of FradSer and its Git submodule, has no third-party dependencies, and is about 1 MB instead of 50 MB. Clone without `--recurse-submodules`.
+- An update that would silently remove the time of a due date, because `startDate` has no time, is refused.
 - The repository no longer contains the built `bin/event`. Install a release, or build it with `pnpm build:event`.
 - The README is shorter. Details moved to `docs/`.
 - The server instructions no longer repeat the tool list.

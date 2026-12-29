@@ -180,7 +180,7 @@ Use `locationTrigger` on create or update with a `title`, `latitude` and `longit
 
 To notify at the due time and one week earlier, use `"alarms": [0, 10080]` on a timed reminder. The second alert is a relative time offset. EventKit does not expose Reminders sections, so use lists or tags for grouping.
 
-Alarm writes and list moves require a compatible bundled CLI. For a source checkout, rebuild with `pnpm run build:event` after updating `vendor/event`. If a required flag is missing, the server stops before the write.
+After you update a source checkout, rebuild the helper with `pnpm build:event`. If the helper is too old for an option, the server stops before the write.
 
 ## Untrusted content
 

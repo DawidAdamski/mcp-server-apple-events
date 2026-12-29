@@ -1,6 +1,6 @@
 /**
  * reminderRepository.ts
- * Repository for reminder data access via the vendored `event` CLI.
+ * Repository for reminder data access via the Swift helper `bin/event`.
  *
  * Tags and subtasks are TS-managed in the notes field (`[#tag]` and
  * `---SUBTASKS---` blocks); the `event --tags` / `--parentTitle` flags are
@@ -330,7 +330,7 @@ class ReminderRepository implements IReminderRepository {
     const args: string[] = ['reminders', 'list'];
     addOptionalArg(args, '--list', filters.list);
     if (filters.showCompleted) {
-      args.push('--completed');
+      args.push('--include-completed');
     }
     const window = resolveReadDateWindow(filters);
     if (window.startDate) {
@@ -388,7 +388,7 @@ class ReminderRepository implements IReminderRepository {
     addLocationTriggerArgs(args, data.locationTrigger);
     // Skip the AdvancedReminderEdit Shortcut path — tags / subtasks live in
     // the notes field (see tagUtils / subtaskUtils).
-    args.push('--no-shortcuts', '--json');
+    args.push('--json');
     return ReminderRepository.mapReminder(
       await executeEventCliJson<ReminderJSON>(args),
     );
@@ -416,7 +416,7 @@ class ReminderRepository implements IReminderRepository {
     if (data.clearLocationTrigger) {
       args.push('--clear-location');
     }
-    args.push('--no-shortcuts', '--json');
+    args.push('--json');
     return ReminderRepository.mapReminder(
       await executeEventCliJson<ReminderJSON>(args),
     );

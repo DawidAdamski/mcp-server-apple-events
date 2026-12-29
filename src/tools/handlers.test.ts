@@ -1248,7 +1248,7 @@ describe('Tool Handlers', () => {
 
   describe('handleReadCalendars', () => {
     it('returns calendars as typed untrusted records', async () => {
-      // The vendored `event` CLI has no EventKit calendar identifiers, so
+      // The Swift helper has no EventKit calendar identifiers, so
       // calendars synthesized from the read window have `id === title` and
       // the `(ID: …)` suffix is omitted.
       const mockCalendars = [

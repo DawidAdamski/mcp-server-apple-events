@@ -18,7 +18,6 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env:
-      GIT_TERMINAL_PROMPT: '0'
       APPLE_SIGNING_IDENTITY: '-'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,28 +25,14 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      # Accept the gitlink, never a PR-controlled submodule URL.
-      - name: Identify the exact source revisions
-        id: sources
+      - name: Confirm the exact source revision
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$PR_HEAD"
-          test "$(git ls-tree HEAD vendor/event | cut -d' ' -f1)" = 160000
-          echo "event=$(git rev-parse HEAD:vendor/event)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: FradSer/event
-          ref: ${{ steps.sources.outputs.event }}
-          path: vendor/event
-          persist-credentials: false
+        run: test "$(git rev-parse HEAD)" = "$PR_HEAD"
 
       - name: Select Xcode with Swift 6.3+ for the macOS 26 SDK
         run: |
           set -euo pipefail
-          test "$(git -C vendor/event rev-parse HEAD)" = "$(git rev-parse HEAD:vendor/event)"
           for xcode in /Applications/Xcode.app /Applications/Xcode_[0-9]*.app; do
             [[ -d "$xcode" ]] || continue
             export DEVELOPER_DIR="$xcode/Contents/Developer"
@@ -82,18 +67,11 @@ jobs:
           pnpm run build:event
           bash scripts/check-universal-event.sh
 
-      - name: Run isolated Swift parser, model and process tests
-        env:
-          GIT_CONFIG_COUNT: '1'
-          GIT_CONFIG_KEY_0: url.https://github.com/.insteadOf
-          GIT_CONFIG_VALUE_0: 'git@github.com:'
+      - name: Test the helper without opening Calendar or Reminders
         run: |
           set -euo pipefail
-          swift test --package-path vendor/event --disable-automatic-resolution \
-            --filter 'Reminder(AlarmCommands|Commands|RecurrenceCommands|ListMover)Tests|EKReminderTimeAlarmsTests|ShortcutsServiceTests|EventEncryptorTests|LocationTriggerTests' \
-            2>&1 | tee "$RUNNER_TEMP/swift-tests.log"
-          grep -Eq 'Executed [1-9][0-9]* tests?' "$RUNNER_TEMP/swift-tests.log"
-          grep -Fq 'LocationTriggerTests' "$RUNNER_TEMP/swift-tests.log"
+          swift test --package-path helper 2>&1 | tee "$RUNNER_TEMP/swift-tests.log"
+          grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$RUNNER_TEMP/swift-tests.log"
 
       - name: Run Jest without EventKit E2E, Calendar.app or private corpora
         run: |
@@ -102,15 +80,10 @@ jobs:
       - name: Install the local npm tarball and record its exact inputs
         env:
           PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
-          EVENT_HEAD: ${{ steps.sources.outputs.event }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$PR_HEAD"
-          test "$(git -C vendor/event rev-parse HEAD)" = "$EVENT_HEAD"
-          git diff --exit-code HEAD -- scripts src package.json pnpm-lock.yaml
-          # The patches of this repository must be the only change to the helper.
-          git -C vendor/event apply --reverse "$PWD"/scripts/event-patches/*.patch
-          git -C vendor/event diff --exit-code HEAD -- Sources Package.swift Package.resolved
+          git diff --exit-code HEAD -- helper scripts src package.json pnpm-lock.yaml
           out="$RUNNER_TEMP/verified"
           prefix="$RUNNER_TEMP/installed"
           mkdir "$out" "$prefix"
@@ -124,7 +97,6 @@ jobs:
           NODE_ENV=production node scripts/check-installed-package.mjs "$pkg"
           {
             echo "DawidAdamski/mcp-server-apple-events $PR_HEAD"
-            echo "FradSer/event $EVENT_HEAD"
             echo "npm $(node -p "require('./package.json').version")"
             echo "event $(bin/event --version)"
             xcrun swiftc --version

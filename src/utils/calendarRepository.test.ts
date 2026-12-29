@@ -1,6 +1,6 @@
 /**
  * calendarRepository.test.ts
- * Tests for the calendar repository against the vendored `event` CLI.
+ * Tests for the calendar repository against the Swift helper.
  *
  * Scenarios are organized by the shapes the repository exposes:
  *   - read by id   → `event calendar get --id=<id> --json`, a direct EventKit

@@ -66,7 +66,7 @@ Ask: "What is on my calendar today?" macOS asks for access, and you choose **All
 
 This is an open source project maintained by Dawid Adamski. Version 2 is a preview: it works, but details can still change. The [changelog](CHANGELOG.md) lists what is new, and you can report a problem in [Issues](https://github.com/DawidAdamski/mcp-server-apple-events/issues).
 
-It continues [mcp-server-apple-events](https://github.com/FradSer/mcp-server-apple-events) by Frad LEE and uses the [`event`](https://github.com/FradSer/event) tool from the same author. The license is [MIT](LICENSE). The project is not affiliated with Apple or Anthropic.
+It started from [mcp-server-apple-events](https://github.com/FradSer/mcp-server-apple-events) by Frad LEE. The license is [MIT](LICENSE). The project is not affiliated with Apple or Anthropic.
 
 ## More
 

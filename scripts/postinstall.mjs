@@ -7,7 +7,7 @@
  * included in the package and this script exits immediately. No Xcode required.
  *
  * When the repository is cloned locally (no pre-built binary), this script
- * attempts to build the vendored `event` CLI from source. It gracefully skips
+ * builds the helper in helper/ from source. It gracefully skips
  * on non-macOS platforms or if Swift is not available.
  */
 
@@ -28,7 +28,7 @@ async function main() {
     process.exit(0);
   }
 
-  // Published packages include event but no vendored source to rebuild.
+  // Published packages include the helper but not its source.
   const binPath = path.join(projectRoot, 'bin', 'event');
   try {
     await fs.access(binPath, fs.constants.X_OK);
@@ -70,13 +70,10 @@ main()
     );
     console.error('\nTo build manually:');
     console.error('  1. Navigate to the package directory');
-    console.error(
-      '  2. Initialize the submodule: git submodule update --init --recursive',
-    );
-    console.error('  3. Run: pnpm install && pnpm run build');
+    console.error('  2. Run: pnpm install && pnpm run build');
     console.error('\nOr use a local clone instead of npx:');
     console.error(
-      '  git clone --recurse-submodules https://github.com/DawidAdamski/mcp-server-apple-events.git',
+      '  git clone https://github.com/DawidAdamski/mcp-server-apple-events.git',
     );
     console.error('  cd mcp-server-apple-events && pnpm install && pnpm build');
     console.error(`${'='.repeat(70)}\n`);

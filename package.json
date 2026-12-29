@@ -34,7 +34,6 @@
     "scripts/build-event.mjs",
     "scripts/event-Info.plist",
     "scripts/event.entitlements",
-    "scripts/event-patches/",
     "CHANGELOG.md"
   ],
   "engines": {
@@ -44,6 +43,7 @@
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "build:ts": "tsc -p tsconfig.build.json",
     "build:event": "node scripts/build-event.mjs",
+    "test:helper": "swift test --package-path helper",
     "build": "pnpm run clean && pnpm run build:ts && pnpm run build:event",
     "notarize": "node scripts/notarize.mjs",
     "build:release": "pnpm run clean && pnpm run build:ts && pnpm run build:event && pnpm run notarize",

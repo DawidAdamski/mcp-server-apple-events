@@ -40,7 +40,7 @@ describe('release package contents', () => {
   });
 
   it('does not ship the full src/ tree (no tests, no compiled output)', () => {
-    // Wildcards in `files` would re-add `*.test.ts` and the vendored Swift
+    // Wildcards in `files` would re-add `*.test.ts` and the Swift
     // package to consumers' node_modules for no benefit.
     expect(packageJson.files).not.toContain('src/');
     expect(packageJson.files).not.toContain('src/**');

@@ -13,7 +13,7 @@ export const FILE_SYSTEM = {
   /** Package.json filename for project root detection */
   PACKAGE_JSON_FILENAME: 'package.json',
 
-  /** Swift binary filename — points at the vendored `event` CLI (FradSer/event). */
+  /** The Swift helper, built from helper/. */
   SWIFT_BINARY_NAME: 'event',
 } as const;
 

@@ -95,9 +95,8 @@ describe('published npm tarball', () => {
   describe('postinstall chain', () => {
     // The npm-installed path ships a pre-built, universal, code-signed
     // `bin/event` binary. `postinstall.mjs` detects it and skips the source
-    // build entirely — the vendor/event submodule source is never part of
-    // the tarball (git submodules aren't included in `npm pack`), so
-    // `build-event.mjs` only matters for git-clone-from-source installs. If
+    // build. Its source in helper/ is not part of the
+    // tarball, so `build-event.mjs` only matters for git-clone-from-source installs. If
     // any of these drop out of `files`, the package fails to build (or run)
     // on every consumer install (#95-class regression).
     const required = [
@@ -105,7 +104,6 @@ describe('published npm tarball', () => {
       'scripts/build-event.mjs',
       'scripts/event-Info.plist',
       'scripts/event.entitlements',
-      'scripts/event-patches/default-account-for-new-lists.patch',
       'bin/event',
     ];
 
@@ -117,7 +115,7 @@ describe('published npm tarball', () => {
   describe('denylist', () => {
     // Files that previously leaked into the tarball or that have no business
     // being there. Keep this list in sync with anything maintainer-only that
-    // ends up at the repo root or in vendor/.
+    // ends up at the repo root.
     const forbidden = [
       'bin/event-disclaim',
       'scripts/disclaim.c',
@@ -139,8 +137,8 @@ describe('published npm tarball', () => {
       expect(shipped.has(file)).toBe(false);
     });
 
-    it('does not ship any path under vendor/', () => {
-      const leaks = [...shipped].filter((p) => p.startsWith('vendor/'));
+    it('does not ship the source of the helper', () => {
+      const leaks = [...shipped].filter((p) => p.startsWith('helper/'));
       expect(leaks).toEqual([]);
     });
 
@@ -155,16 +153,11 @@ describe('published npm tarball', () => {
   });
 
   describe('size sanity', () => {
-    it('keeps the unpacked tarball under 80MB', () => {
-      // The universal `bin/event` binary is ~50MB on its own (arm64 + x86_64
-      // slices statically linking SQLite.swift, swift-nio, and apple-sync-kit
-      // — substantially larger than the old single-file `EventKitCLI`); the
-      // rest of the tarball (compiled dist/, scripts, READMEs) sits in the
-      // 600-800KB band. 80MB leaves headroom for the binary to grow while
-      // still flagging a real regression, like accidentally shipping the
-      // vendor/ source tree or dist/ test files.
+    it('keeps the unpacked tarball under 10MB', () => {
+      // The helper is about 1 MB and dist/ less than that. More means that
+      // something else, such as a build folder, got in.
       const unpacked = pack.files.reduce((sum, f) => sum + f.size, 0);
-      expect(unpacked).toBeLessThan(80 * 1024 * 1024);
+      expect(unpacked).toBeLessThan(10 * 1024 * 1024);
     });
   });
 });

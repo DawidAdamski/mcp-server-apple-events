@@ -1,6 +1,6 @@
 /**
  * calendarRepository.ts
- * Repository for calendar event data access via the vendored `event` CLI.
+ * Repository for calendar event data access via the Swift helper.
  *
  * Read-only fields (structured location, all-day toggle, recurrence rules)
  * are passed through from JSON when present. See
@@ -42,7 +42,7 @@ const DEFAULT_READ_WINDOW_DAYS = 14;
  * The iCalendar UID for an event, which iCloud also uses as the CalDAV
  * resource name.
  *
- * The vendored `event` CLI never emits `calendarItemExternalIdentifier` — its
+ * The Swift helper never emits `calendarItemExternalIdentifier` — its
  * `CalendarEvent` model has no such field — so `externalId` is absent in
  * practice and reading it alone left the occurrence-exception path unable to
  * address any resource at all. EventKit's identifier is

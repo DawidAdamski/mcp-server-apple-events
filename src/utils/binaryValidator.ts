@@ -251,9 +251,8 @@ export function getEnvironmentBinaryConfig(): Partial<BinarySecurityConfig> {
   // Production mode - strict validation
   return {
     expectedHash: process.env.SWIFT_BINARY_HASH,
-    // The universal bin/event sits at ~51.7MB today; 80MB matches the
-    // published-tarball size-sanity bound and leaves room for vendor bumps
-    // without surfacing as a misleading "binary not found" error.
+    // Far above the real size, about 1 MB. A file over the limit is reported
+    // as missing, which would mislead.
     maxFileSize: 80 * 1024 * 1024, // 80MB
     requireAbsolutePath: true,
   };

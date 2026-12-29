@@ -1,6 +1,6 @@
 /**
  * reminderRepository.test.ts
- * Tests for the reminder repository against the vendored `event` CLI.
+ * Tests for the reminder repository against the Swift helper.
  *
  * Scenarios are organized by the four shapes the repository exposes:
  *   - read     → `event reminders get --id <id> --json` for individual
@@ -171,7 +171,7 @@ describe('ReminderRepository (event CLI backend)', () => {
         'reminders',
         'list',
         '--list=Work',
-        '--completed',
+        '--include-completed',
         '--json',
       ]);
     });
@@ -471,7 +471,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--url=https://example.com',
         '--due=2024-03-25 18:00:00',
         '--priority=1',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -501,7 +500,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         `--recurrence=${frequency}`,
         '--recurrence-interval=2',
         '--recurrence-count=5',
-        '--no-shortcuts',
         '--json',
       ]);
       expect(result.recurrenceRules).toMatchObject([
@@ -526,7 +524,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--location=Home',
         '--latitude=41',
         '--longitude=-82',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -552,7 +549,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--recurrence-end=2027-12-31',
         '--recurrence-days=mon,Wednesday,7',
         '--recurrence-days-of-month=1,15,31',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -566,7 +562,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         'reminders',
         'create',
         '--title=Bare',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -594,7 +589,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--longitude=-82.1197902',
         '--radius=150',
         '--proximity=leave',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -614,7 +608,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--location=Home',
         '--latitude=41.4',
         '--longitude=-82.2',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -642,7 +635,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--latitude=40.7128',
         '--longitude=-74.006',
         '--proximity=enter',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -672,7 +664,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--latitude=10',
         '--longitude=-20',
         '--proximity=leave',
-        '--no-shortcuts',
         '--json',
       ]);
       expect(saved.id).toBe('moved');
@@ -691,7 +682,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         'update',
         '--id=rem-loc',
         '--clear-location',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -721,7 +711,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--start=2024-03-26 08:00:00',
         '--priority=5',
         '--completed=true',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -738,7 +727,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--id=rem-1',
         '--recurrence=yearly',
         '--recurrence-months=1,6,12',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -754,7 +742,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         'update',
         '--id=rem-1',
         '--clear-recurrence',
-        '--no-shortcuts',
         '--json',
       ]);
       expect(result.recurrenceRules).toEqual([]);
@@ -787,7 +774,6 @@ describe('ReminderRepository (event CLI backend)', () => {
         'update',
         '--id=rem-uc',
         '--completed=false',
-        '--no-shortcuts',
         '--json',
       ]);
     });
@@ -802,7 +788,7 @@ describe('ReminderRepository (event CLI backend)', () => {
 
       expect(mockJson).toHaveBeenCalled();
       const callArgs = mockJson.mock.calls[0]?.[0] ?? [];
-      expect(callArgs).not.toContain('--completed');
+      expect(callArgs).not.toContain('--include-completed');
     });
 
     // Un-completing (`--completed false`) is

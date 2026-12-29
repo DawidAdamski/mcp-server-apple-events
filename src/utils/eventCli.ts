@@ -1,7 +1,7 @@
 /**
  * @fileoverview `event` CLI execution wrapper
  * @module utils/eventCli
- * @description Spawns the vendored `event` Swift binary (FradSer/event) and
+ * @description Spawns the Swift helper `bin/event`, built from helper/, and
  * translates its stdout / stderr / exit code into JSON results, plain-text
  * results, or domain-specific errors. `event` outputs raw JSON to stdout and
  * writes `Error: <message>` to stderr with a non-zero exit code on failure.
@@ -39,7 +39,6 @@ interface BinaryFingerprint {
 
 interface ResolvedLaunch {
   cliPath: string;
-  reminderOptions: Map<string, Set<string>>;
 }
 
 let cachedLaunch: {
@@ -156,9 +155,9 @@ const execFilePromise = (
       },
       (error, stdout, stderr) => {
         // Hand both branches to the caller so it can decide based on stderr
-        // content rather than the exit code alone — `event` emits structured
-        // EventCLIError messages on stderr regardless of which exit code path
-        // ArgumentParser chose (1 for app errors, 64 for usage errors).
+        // content rather than the exit code alone — `event` writes readable
+        // messages on stderr for every exit code: 1 for a failed command, 64 for
+        // a wrong command line.
         resolve({
           result: { stdout, stderr, timeoutMs },
           error: error ?? null,
@@ -311,13 +310,13 @@ function resolveLaunchOrThrow(): ResolvedLaunch {
     throw new CliUserError(
       `event CLI binary not found at ${canonicalPath}.
 
-The vendored \`event\` Swift binary is normally built automatically by the
+The Swift helper is normally built automatically by the
 postinstall script, but that step may have been skipped or failed (for example
 when the package was installed without devDependencies, on a non-macOS host,
 or before Xcode Command Line Tools were available).
 
 To build it manually, clone the repository and run a local build:
-   git clone --recurse-submodules https://github.com/DawidAdamski/mcp-server-apple-events.git
+   git clone https://github.com/DawidAdamski/mcp-server-apple-events.git
    cd mcp-server-apple-events
    pnpm install
    pnpm build
@@ -328,7 +327,7 @@ Then use the local path in your Claude Desktop config:
     );
   }
 
-  const launch: ResolvedLaunch = { cliPath, reminderOptions: new Map() };
+  const launch: ResolvedLaunch = { cliPath };
   const cliFingerprint = fingerprintFor(cliPath);
   if (cliFingerprint) {
     cachedLaunch = { launch, cliFingerprint };
@@ -336,99 +335,11 @@ Then use the local path in your Claude Desktop config:
   return launch;
 }
 
-/**
- * Parses the JSON document out of `event`'s stdout.
- *
- * `event` 0.8.0 and later keep stdout free of notes, but a note could reach
- * stdout before that: a missing AdvancedReminderEdit Shortcut printed three
- * lines before the document, and `--no-shortcuts` did not take effect. A
- * caller that only tried `JSON.parse(stdout)` then reported a failure for a
- * reminder that had been saved, and a client that retries on error creates a
- * duplicate. Try the whole payload first, then the first line that starts a
- * JSON document, so a leading note cannot turn a successful write into an
- * error.
- */
 function parseCliJson<T>(stdout: string, args: string[]): T {
   try {
-    return JSON.parse(stdout.trim()) as T;
+    return JSON.parse(stdout) as T;
   } catch (error) {
-    const recovered = findJsonDocument(stdout);
-    if (recovered) return recovered.value as T;
     throw unusableAnswer(args, `Invalid CLI output - ${String(error)}`);
-  }
-}
-
-/**
- * Candidate document starts the recovery path parses before it gives up.
- *
- * Notes precede the document, so the first line that starts a JSON value is
- * almost always the document itself; the cap only bounds the work a
- * pathological payload can cause.
- */
-const MAX_JSON_RECOVERY_ATTEMPTS = 4;
-
-/**
- * Returns the value of the first JSON document in `text`, or undefined when no
- * line starts one.
- *
- * Scans from the top so the document is parsed once: a pretty-printed array
- * puts a nested object on every following line, and trying those first (as a
- * bottom-up scan does) re-parses the whole suffix per line, which turns a
- * multi-megabyte listing into seconds of blocked event loop.
- */
-function findJsonDocument(text: string): { value: unknown } | undefined {
-  const lines = text.split('\n');
-  let attempts = 0;
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index]?.trimStart() ?? '';
-    if (!line.startsWith('{') && !line.startsWith('[')) continue;
-    attempts += 1;
-    if (attempts > MAX_JSON_RECOVERY_ATTEMPTS) return undefined;
-    try {
-      return { value: JSON.parse(lines.slice(index).join('\n').trim()) };
-    } catch {
-      // Not the document start; try the next candidate line.
-    }
-  }
-  return undefined;
-}
-
-// Source checkouts may still have an older signed binary. Probe only the
-// new write options. A help request carries no user data and never writes.
-// The cache belongs to this validated binary and is discarded on replacement.
-async function checkReminderOptions(launch: ResolvedLaunch, args: string[]) {
-  const [domain, action] = args;
-  if (domain !== 'reminders' || (action !== 'create' && action !== 'update'))
-    return;
-  const flags = [
-    '--alarm',
-    '--location',
-    '--latitude',
-    '--longitude',
-    '--radius',
-    '--proximity',
-  ];
-  if (action === 'update') {
-    flags.push('--add-alarm', '--clear-alarms', '--list', '--clear-location');
-  }
-  const requested = flags.filter((flag) =>
-    args.some((arg) => arg === flag || arg.startsWith(`${flag}=`)),
-  );
-  if (!requested.length) return;
-
-  let options = launch.reminderOptions.get(action);
-  if (!options) {
-    const { stdout } = await runEventCli(launch, [domain, action, '--help']);
-    options = new Set((bufferToString(stdout) ?? '').split(/\s+/));
-    launch.reminderOptions.set(action, options);
-  }
-  for (const flag of requested) {
-    if (!options.has(flag)) {
-      throw new CliUserError(
-        `The bundled event CLI lacks reminders ${action} ${flag}. No changes were made. ` +
-          'Update the MCP package or rebuild bin/event from a compatible vendor/event checkout.',
-      );
-    }
   }
 }
 
@@ -440,7 +351,7 @@ async function checkReminderOptions(launch: ResolvedLaunch, args: string[]) {
  * @returns Parsed JSON value
  * @throws {CliPermissionError} on EventKit permission failure (domain-typed)
  * @throws {CliUserError} on application errors surfaced by `event` (Not found,
- *   Invalid input, ArgumentParser usage errors)
+ *   Invalid input, usage errors)
  * @throws {CliInternalError} when the binary cannot start, or when it crashes
  *   or prints nothing readable
  *
@@ -452,7 +363,6 @@ async function checkReminderOptions(launch: ResolvedLaunch, args: string[]) {
  */
 export async function executeEventCliJson<T>(args: string[]): Promise<T> {
   const launch = resolveLaunchOrThrow();
-  await checkReminderOptions(launch, args);
   const { stdout } = await runEventCli(launch, args);
   return parseCliJson<T>(bufferToString(stdout) ?? '', args);
 }

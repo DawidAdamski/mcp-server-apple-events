@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>me.frad.event</string>
+	<string>io.github.dawidadamski.event</string>
 	<key>CFBundleName</key>
 	<string>event</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -11,18 +11,18 @@
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSRemindersUsageDescription</key>
-	<string>The event CLI reads and updates your reminders on behalf of the Apple Events MCP server.</string>
+	<string>The helper reads and updates your reminders on behalf of the Apple Events MCP server.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>The event CLI reads and updates your reminders on behalf of the Apple Events MCP server.</string>
+	<string>The helper reads and updates your reminders on behalf of the Apple Events MCP server.</string>
 	<key>NSRemindersWriteOnlyAccessUsageDescription</key>
-	<string>The event CLI creates reminders on behalf of the Apple Events MCP server.</string>
+	<string>The helper creates reminders on behalf of the Apple Events MCP server.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>The event CLI reads and updates your calendar events on behalf of the Apple Events MCP server.</string>
+	<string>The helper reads and updates your calendar events on behalf of the Apple Events MCP server.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>The event CLI reads and updates your calendar events on behalf of the Apple Events MCP server.</string>
+	<string>The helper reads and updates your calendar events on behalf of the Apple Events MCP server.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-	<string>The event CLI creates calendar events on behalf of the Apple Events MCP server.</string>
+	<string>The helper creates calendar events on behalf of the Apple Events MCP server.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>The event CLI asks Reminders to move a reminder between lists when EventKit cannot complete your requested move.</string>
+	<string>The helper asks Reminders to move a reminder between lists when EventKit cannot complete your requested move.</string>
 </dict>
 </plist>

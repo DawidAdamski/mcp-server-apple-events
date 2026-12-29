@@ -1,5 +1,7 @@
 # Migrating to the `event` CLI backend
 
+> This page describes version 1.5. Version 2 has its own helper in `helper/`, and no submodule.
+
 `mcp-server-apple-events` v1.5.0 swaps its embedded Swift binary for the
 standalone [`event`](https://github.com/FradSer/event) CLI. The two projects
 now share one EventKit codebase. The initial migration dropped MCP write

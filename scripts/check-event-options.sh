@@ -14,11 +14,11 @@ check_options() {
   done
 }
 
-check_options reminders list --start --end
+check_options reminders list --start --end --include-completed
 check_options reminders get --id
 common=(
   --location --latitude --longitude --radius --proximity
-  --alarm --list --no-shortcuts --json --recurrence --recurrence-interval
+  --alarm --list --json --recurrence --recurrence-interval
   --recurrence-end --recurrence-count --recurrence-days
   --recurrence-days-of-month --recurrence-months
 )
