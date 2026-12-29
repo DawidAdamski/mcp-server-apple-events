@@ -4,7 +4,7 @@
  */
 
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import type { ToolArguments } from '../../types/index.js';
+import type { Subtask, ToolArguments } from '../../types/index.js';
 import { handleAsyncOperation } from '../../utils/errorHandling.js';
 import { getRepositories } from '../../utils/repositoryFactory.js';
 import {
@@ -24,6 +24,14 @@ import {
   createStructuredToolResult,
   extractAndValidateArgs,
 } from './shared.js';
+
+/** Named like the inputs, so the result can be sent back. */
+const toRecord = (reminderId: string, { id, title, isCompleted }: Subtask) => ({
+  reminderId,
+  subtaskId: id,
+  title,
+  isCompleted,
+});
 
 export const handleCreateSubtask = async (
   args: ToolArguments,
@@ -45,7 +53,9 @@ export const handleCreateSubtask = async (
       notes: updatedNotes,
     });
 
-    return createStructuredToolResult('Created subtask.', [subtask]);
+    return createStructuredToolResult('Created subtask.', [
+      toRecord(validatedArgs.reminderId, subtask),
+    ]);
   }, 'create subtask');
 };
 
@@ -63,7 +73,7 @@ export const handleUpdateSubtask = async (
       validatedArgs.subtaskId,
       {
         title: validatedArgs.title,
-        isCompleted: validatedArgs.completed,
+        isCompleted: validatedArgs.isCompleted,
       },
       reminder.notes,
     );
@@ -75,9 +85,9 @@ export const handleUpdateSubtask = async (
 
     return createStructuredToolResult(
       'Updated subtask.',
-      parseSubtasks(updatedNotes).filter(
-        (subtask) => subtask.id === validatedArgs.subtaskId,
-      ),
+      parseSubtasks(updatedNotes)
+        .filter((subtask) => subtask.id === validatedArgs.subtaskId)
+        .map((subtask) => toRecord(validatedArgs.reminderId, subtask)),
     );
   }, 'update subtask');
 };

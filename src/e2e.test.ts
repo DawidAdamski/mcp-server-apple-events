@@ -154,7 +154,7 @@ describe('MCP Server E2E Tests', () => {
           action: 'update',
           id: 'missing-reminder-e2e-fixture',
           alarms: [0],
-          clearAlarms: true,
+          addAlarms: [5],
         },
       });
 
@@ -164,7 +164,7 @@ describe('MCP Server E2E Tests', () => {
           expect.objectContaining({
             type: 'text',
             text: expect.stringContaining(
-              'Choose only one of alarms, addAlarms, or clearAlarms.',
+              'Choose only one of alarms or addAlarms.',
             ),
           }),
         ]),

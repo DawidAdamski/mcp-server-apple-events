@@ -1,11 +1,14 @@
-import type { CalendarEvent, Reminder } from '../types/index.js';
+import type { Alarm, CalendarEvent, Reminder } from '../types/index.js';
 import { NOTES_UNAVAILABLE } from '../utils/constants.js';
 import { selectPage } from './pagination.js';
 import {
   conciseEvent,
   conciseReminder,
   eventKey,
+  fullEvent,
+  fullReminder,
   reminderKey,
+  splitAlarms,
 } from './records.js';
 
 const reminder = (over: Partial<Reminder> = {}): Reminder => ({
@@ -67,7 +70,7 @@ describe('concise reminder', () => {
       ...base,
       dueDate: '2026-01-31 10:00:00',
       timeZone: 'UTC',
-      priority: 5,
+      priority: 'medium',
       tags: ['a'],
       subtaskProgress: progress,
       hasNotes: true,
@@ -153,6 +156,79 @@ describe('concise event', () => {
       'notesUnavailable',
       true,
     );
+  });
+});
+
+const place = (proximity: string): Alarm =>
+  ({
+    locationTrigger: { title: 'X', latitude: 1, longitude: 1, proximity },
+  }) as Alarm;
+
+describe('alarms', () => {
+  it('turns whole minutes before into unique, ascending numbers', () => {
+    expect(
+      splitAlarms([
+        { relativeOffset: -3600, alarmType: 'display' },
+        { relativeOffset: 0 },
+        { relativeOffset: -3600 },
+        { relativeOffset: -300, ...({ absoluteDate: null } as object) },
+      ]),
+    ).toEqual({ alarms: [0, 5, 60] });
+  });
+
+  it.each<[string, Alarm]>([
+    ['after the start', { relativeOffset: 300 }],
+    ['at 90 seconds', { relativeOffset: -90 }],
+    ['at a fixed time', { absoluteDate: '2026-01-31 08:00:00' }],
+    ['by email', { relativeOffset: -300, alarmType: 'email' }],
+    ['at a place', place('enter')],
+  ])('keeps an alarm %s as it is', (_what, alarm) => {
+    expect(splitAlarms([alarm])).toEqual({ otherAlarms: [alarm] });
+  });
+
+  it('leaves out alarms that cannot fire', () => {
+    expect(splitAlarms([place('none'), {}])).toEqual({});
+    expect(splitAlarms(null)).toEqual({});
+  });
+
+  it('does not repeat the place that is already locationTrigger', () => {
+    const second = place('leave');
+    expect(
+      splitAlarms([{ relativeOffset: 0 }, place('enter'), second], true),
+    ).toEqual({ alarms: [0], otherAlarms: [second] });
+    const { locationTrigger } = place('enter');
+    const item = reminder({ alarms: [place('enter')], locationTrigger });
+    expect(conciseReminder(item)).not.toHaveProperty('hasAlarms');
+    expect(conciseReminder(item)).toHaveProperty('hasLocationTrigger', true);
+  });
+});
+
+describe('full records', () => {
+  it('returns notes, priority and alarms in the form that a write takes', () => {
+    const stored = reminder({
+      notes: `Text\n\n[#a]\n\n${subtasks}`,
+      tags: ['a'],
+      priority: 2,
+      alarms: [{ relativeOffset: -300 }],
+      externalId: 'x',
+    });
+    expect(fullReminder(stored)).toEqual({
+      ...stored,
+      notes: 'Text',
+      priority: 'high',
+      alarms: [5],
+    });
+    expect(fullReminder(reminder({ notes: '[#a]' }))).toEqual({
+      ...reminder(),
+      priority: 'none',
+    });
+    expect(
+      fullEvent(event({ notes: '[#a]', alarms: [{ relativeOffset: -90 }] })),
+    ).toEqual({
+      ...event(),
+      notes: '[#a]',
+      otherAlarms: [{ relativeOffset: -90 }],
+    });
   });
 });
 

@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
-- **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `completed`, and read the reminder by `id`.
+- **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `isCompleted`, and read the reminder by `id`.
 - **Breaking:** `reminders_read` and `calendar_read` return pages of concise records, sorted by time. Use `page.nextCursor` for the next page and `detail: "full"` for every field. A read by `id` accepts no other field.
 - The server instructions no longer repeat the tool list.
+- **Breaking:** fields have the same names and formats in input and output: `list`, `calendar`, `notes`, `isCompleted`, `timeZone`, `tags`, a word for `priority`, and minutes for `alarms`. `clearAlarms` is removed; send an empty `alarms` array. The README lists every change.
+- **Breaking:** a create or update returns the same record as a read by `id`. An invitation returns the event's `id`, `title` and the invited addresses.
 - Arguments are validated before the server asks for confirmation.
 - **Breaking:** a call with an unknown field fails and names the allowed fields. Before, the field was ignored, so a misspelled filter returned every record.
 - **Breaking:** the server asks the user before deletions, invitations and changes to events with attendees. `--confirm invite|destructive|all|off` sets the policy. `--require-write-confirmation` is removed; use `--confirm all`.
@@ -22,14 +24,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The priority filter finds reminders with any EventKit priority: 1 to 4 is high, 6 to 9 is low.
 - Refuse to rename or delete a list when two lists share the name.
 - Repair the pnpm `onlyBuiltDependencies` list, which held single characters.
 
 ### Added
 
+- Every tool publishes an `outputSchema`.
 - Write reminder location alarms with `locationTrigger`. Remove them with `clearLocationTrigger` on update. Time alerts are controlled independently.
-- **Reminder alarms are writable** — `reminders_write` accepts `alarms` (minutes before the due date, `0` = at the due time) on create and update, plus `addAlarms` and `clearAlarms` on update. A timed reminder does not notify without an alarm.
-- **Reminders can move between lists** — `targetList` on update now moves the reminder. A move may change the reminder's ID, so use the returned one.
+- **Reminder alarms are writable** — `reminders_write` accepts `alarms` (minutes before the due date, `0` = at the due time) on create and update, plus `addAlarms` on update. A timed reminder does not notify without an alarm.
+- **Reminders can move between lists** — `list` on update now moves the reminder. A move may change the reminder's ID, so use the returned one.
 
 ### Fixed
 

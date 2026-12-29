@@ -6,6 +6,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ToolArguments } from '../../types/index.js';
 import { handleAsyncOperation } from '../../utils/errorHandling.js';
+import { toPriorityNumber } from '../../utils/priority.js';
 import { getRepositories } from '../../utils/repositoryFactory.js';
 import {
   combineSubtasksAndNotes,
@@ -27,7 +28,7 @@ import {
   UpdateReminderSchema,
 } from '../../validation/schemas.js';
 import { selectPage } from '../pagination.js';
-import { conciseReminder, reminderKey } from '../records.js';
+import { conciseReminder, fullReminder, reminderKey } from '../records.js';
 import {
   createStructuredToolResult,
   extractAndValidateArgs,
@@ -91,8 +92,8 @@ export const handleCreateReminder = async (
 
     // Combine tags with notes if tags are provided
     let notesWithMetadata = validatedArgs.tags
-      ? combineTagsAndNotes(validatedArgs.tags, validatedArgs.note)
-      : validatedArgs.note;
+      ? combineTagsAndNotes(validatedArgs.tags, validatedArgs.notes)
+      : validatedArgs.notes;
 
     if (validatedArgs.subtasks && validatedArgs.subtasks.length > 0) {
       const subtasks = createSubtasksFromTitles(validatedArgs.subtasks);
@@ -103,16 +104,19 @@ export const handleCreateReminder = async (
       title: validatedArgs.title,
       notes: notesWithMetadata,
       url: validatedArgs.url,
-      list: validatedArgs.targetList,
+      list: validatedArgs.list,
       dueDate: validatedArgs.dueDate,
-      priority: validatedArgs.priority,
+      priority:
+        validatedArgs.priority && toPriorityNumber(validatedArgs.priority),
       ...(validatedArgs.recurrence !== undefined && {
         recurrence: validatedArgs.recurrence,
       }),
       alarms: validatedArgs.alarms,
       locationTrigger: validatedArgs.locationTrigger,
     });
-    return createStructuredToolResult('Created reminder.', [reminder]);
+    return createStructuredToolResult('Created reminder.', [
+      fullReminder(reminder),
+    ]);
   }, 'create reminder');
 };
 
@@ -126,19 +130,19 @@ export const handleUpdateReminder = async (
     // Empty `addTags`/`removeTags` arrays are no-ops; only fetch the current
     // reminder when there's a real change to apply.
     const shouldRebuildNotes =
-      validatedArgs.note !== undefined ||
+      validatedArgs.notes !== undefined ||
       validatedArgs.tags !== undefined ||
       (validatedArgs.addTags?.length ?? 0) > 0 ||
       (validatedArgs.removeTags?.length ?? 0) > 0;
 
-    let notesToSend = validatedArgs.note;
+    let notesToSend = validatedArgs.notes;
     if (shouldRebuildNotes) {
       const currentReminder = await reminderRepository.findReminderById(
         validatedArgs.id,
       );
       notesToSend = rebuildNotesForUpdate(
         currentReminder.notes,
-        validatedArgs.note,
+        validatedArgs.notes,
         validatedArgs.tags,
         validatedArgs.addTags,
         validatedArgs.removeTags,
@@ -148,13 +152,14 @@ export const handleUpdateReminder = async (
     const reminder = await reminderRepository.updateReminder({
       id: validatedArgs.id,
       newTitle: validatedArgs.title,
-      list: validatedArgs.targetList,
+      list: validatedArgs.list,
       notes: notesToSend,
       url: validatedArgs.url,
-      isCompleted: validatedArgs.completed,
+      isCompleted: validatedArgs.isCompleted,
       startDate: validatedArgs.startDate,
       dueDate: validatedArgs.dueDate,
-      priority: validatedArgs.priority,
+      priority:
+        validatedArgs.priority && toPriorityNumber(validatedArgs.priority),
       ...(validatedArgs.recurrence !== undefined && {
         recurrence: validatedArgs.recurrence,
       }),
@@ -163,11 +168,12 @@ export const handleUpdateReminder = async (
       }),
       alarms: validatedArgs.alarms,
       addAlarms: validatedArgs.addAlarms,
-      clearAlarms: validatedArgs.clearAlarms,
       locationTrigger: validatedArgs.locationTrigger,
       clearLocationTrigger: validatedArgs.clearLocationTrigger,
     });
-    return createStructuredToolResult('Updated reminder.', [reminder]);
+    return createStructuredToolResult('Updated reminder.', [
+      fullReminder(reminder),
+    ]);
   }, 'update reminder');
 };
 
@@ -193,24 +199,26 @@ export const handleReadReminders = async (
       const reminder = await getRepositories().reminder.findReminderById(
         validatedArgs.id,
       );
-      return createStructuredToolResult('Read reminders.', [reminder]);
+      return createStructuredToolResult('Read reminders.', [
+        fullReminder(reminder),
+      ]);
     }
     const reminders = await getRepositories().reminder.findReminders({
-      list: validatedArgs.filterList,
+      list: validatedArgs.list,
       showCompleted: validatedArgs.showCompleted ?? false,
       search: validatedArgs.search,
       dueWithin: validatedArgs.dueWithin,
-      priority: validatedArgs.filterPriority,
-      recurring: validatedArgs.filterRecurring,
-      locationBased: validatedArgs.filterLocationBased,
-      tags: validatedArgs.filterTags,
+      priority: validatedArgs.priority,
+      recurring: validatedArgs.isRecurring,
+      locationBased: validatedArgs.hasLocationTrigger,
+      tags: validatedArgs.tags,
       startDate: validatedArgs.startDate,
       endDate: validatedArgs.endDate,
     });
 
     const { records, page } = selectPage(reminders, {
       keyOf: reminderKey,
-      render: validatedArgs.detail === 'full' ? (r) => r : conciseReminder,
+      render: validatedArgs.detail === 'full' ? fullReminder : conciseReminder,
       renderSmall: conciseReminder,
       limit: validatedArgs.limit,
       cursor: validatedArgs.cursor,

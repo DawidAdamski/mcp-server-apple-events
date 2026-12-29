@@ -89,7 +89,7 @@ test('reminder alarms can be set, added, replaced and cleared', async () => {
   });
   assert.equal(replaced.title, 'New');
   assert.deepEqual(offsets(replaced), [-300]);
-  await reminder.updateReminder({ id, clearAlarms: true });
+  await reminder.updateReminder({ id, alarms: [] });
   assert.deepEqual(offsets(await reminder.findReminderById(id)), []);
 });
 
@@ -120,7 +120,7 @@ test('the server records calls, invitations and snapshots', async () => {
       arguments: {
         action: 'update',
         id: named(read().before, 'Wysłać fakturę').id,
-        completed: true,
+        isCompleted: true,
       },
     });
     await client.callTool({
@@ -128,7 +128,7 @@ test('the server records calls, invitations and snapshots', async () => {
       arguments: {
         action: 'update',
         id: named(read().before, 'Wysłać fakturę').id,
-        targetList: 'Dom',
+        list: 'Dom',
       },
     });
 

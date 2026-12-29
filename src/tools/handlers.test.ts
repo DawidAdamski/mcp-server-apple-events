@@ -93,6 +93,9 @@ mockHandleAsyncOperation.mockImplementation(async (operation) => {
   }
 });
 
+/** A reminder without a priority, as the tools return it. */
+const returned = (reminder: object) => ({ ...reminder, priority: 'none' });
+
 describe('Tool Handlers', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -132,7 +135,7 @@ describe('Tool Handlers', () => {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
-        records: mockReminders,
+        records: mockReminders.map(returned),
         page: { total: 2, returned: 2 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
@@ -152,7 +155,12 @@ describe('Tool Handlers', () => {
 
       const result = await handleReadReminders({ detail: 'full' });
       expect(result.structuredContent).toEqual(
-        expect.objectContaining({ records: mockReminders }),
+        expect.objectContaining({
+          records: mockReminders.map((r, i) => ({
+            ...r,
+            priority: ['none', 'high', 'medium', 'low'][i],
+          })),
+        }),
       );
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -179,7 +187,7 @@ describe('Tool Handlers', () => {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
-        records: [mockReminder],
+        records: [returned(mockReminder)],
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -218,7 +226,7 @@ describe('Tool Handlers', () => {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
-        records: [maliciousReminder],
+        records: [returned(maliciousReminder)],
         page: { total: 1, returned: 1 },
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
@@ -275,11 +283,8 @@ describe('Tool Handlers', () => {
         title: 'Repeat',
         isCompleted: false,
         list: 'Inbox',
-        notes: null,
-        url: null,
         dueDate: '2027-01-01',
         priority: 0,
-        locationTrigger: null,
         recurrenceRules: [recurrence],
       };
       const locationTrigger = { title: 'Home', latitude: 41, longitude: -82 };
@@ -295,7 +300,7 @@ describe('Tool Handlers', () => {
         expect.objectContaining({ recurrence, locationTrigger }),
       );
       expect(result.structuredContent).toEqual(
-        expect.objectContaining({ records: [reminder] }),
+        expect.objectContaining({ records: [returned(reminder)] }),
       );
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -306,11 +311,7 @@ describe('Tool Handlers', () => {
         title: 'New Task',
         isCompleted: false,
         list: 'Inbox',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       };
       mockReminderRepository.createReminder.mockResolvedValue(newReminder);
       const result = await handleCreateReminder({
@@ -324,7 +325,7 @@ describe('Tool Handlers', () => {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
-        records: [newReminder],
+        records: [returned(newReminder)],
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -335,11 +336,7 @@ describe('Tool Handlers', () => {
         title: 'Visit shop',
         isCompleted: false,
         list: 'Errands',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       });
       const locationTrigger = {
         title: 'North Library',
@@ -352,7 +349,7 @@ describe('Tool Handlers', () => {
       const result = await handleCreateReminder({
         action: 'create',
         title: 'Visit shop',
-        targetList: 'Errands',
+        list: 'Errands',
         locationTrigger,
       });
 
@@ -396,11 +393,8 @@ describe('Tool Handlers', () => {
         title: 'Alarmed',
         isCompleted: false,
         list: 'Work',
-        notes: null,
-        url: null,
         dueDate: '2027-01-15 10:00:00',
         priority: 0,
-        locationTrigger: null,
       });
 
       const result = await handleCreateReminder({
@@ -424,11 +418,8 @@ describe('Tool Handlers', () => {
         title: 'Repeat',
         isCompleted: false,
         list: 'Inbox',
-        notes: null,
-        url: null,
         dueDate: '2027-01-01',
         priority: 0,
-        locationTrigger: null,
       };
       mockReminderRepository.updateReminder.mockResolvedValue(reminder);
       const recurrence = {
@@ -455,11 +446,7 @@ describe('Tool Handlers', () => {
         title: 'Updated Task',
         isCompleted: true,
         list: 'Inbox',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       };
       mockReminderRepository.updateReminder.mockResolvedValue(updatedReminder);
       const result = await handleUpdateReminder({
@@ -473,7 +460,7 @@ describe('Tool Handlers', () => {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
-        records: [updatedReminder],
+        records: [returned(updatedReminder)],
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -484,11 +471,7 @@ describe('Tool Handlers', () => {
         title: 'Visit shop',
         isCompleted: false,
         list: 'Errands',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       });
       const locationTrigger = {
         title: 'Home',
@@ -544,9 +527,6 @@ describe('Tool Handlers', () => {
       };
       const mockReminderJSON = {
         ...mockReminder,
-        url: null,
-        dueDate: null,
-        locationTrigger: null,
         notes: existingNotes,
       };
       mockReminderRepository.findReminderById.mockResolvedValue(mockReminder);
@@ -556,7 +536,7 @@ describe('Tool Handlers', () => {
         action: 'update',
         id: 'rem-789',
         addTags: ['urgent'],
-        note: 'New note',
+        notes: 'New note',
       });
 
       const updateArgs =
@@ -581,9 +561,6 @@ describe('Tool Handlers', () => {
       };
       const mockReminderJSON = {
         ...mockReminder,
-        url: null,
-        dueDate: null,
-        locationTrigger: null,
         notes: existingNotes,
       };
       mockReminderRepository.findReminderById.mockResolvedValue(mockReminder);
@@ -592,7 +569,7 @@ describe('Tool Handlers', () => {
       await handleUpdateReminder({
         action: 'update',
         id: 'rem-654',
-        note: 'Updated note',
+        notes: 'Updated note',
       });
 
       const updateArgs =
@@ -616,9 +593,6 @@ describe('Tool Handlers', () => {
       };
       const mockReminderJSON = {
         ...mockReminder,
-        url: null,
-        dueDate: null,
-        locationTrigger: null,
         notes: existingNotes,
       };
       mockReminderRepository.findReminderById.mockResolvedValue(mockReminder);
@@ -641,21 +615,21 @@ describe('Tool Handlers', () => {
     it.each([
       '',
       '   ',
-    ])('rejects an explicit blank target list before any write (%j)', async (targetList) => {
+    ])('rejects an explicit blank target list before any write (%j)', async (list) => {
       const created = await handleCreateReminder({
         action: 'create',
         title: 'Test',
-        targetList,
+        list,
       });
       const updated = await handleUpdateReminder({
         action: 'update',
         id: 'rem-existing',
         title: 'Changed',
-        targetList,
+        list,
       });
       for (const result of [created, updated]) {
         expect(result.isError).toBe(true);
-        expect(getTextContent(result.content)).toContain('targetList');
+        expect(getTextContent(result.content)).toContain('list');
       }
       expect(mockReminderRepository.createReminder).not.toHaveBeenCalled();
       expect(mockReminderRepository.updateReminder).not.toHaveBeenCalled();
@@ -667,17 +641,13 @@ describe('Tool Handlers', () => {
         title: 'Moved',
         isCompleted: false,
         list: 'Personal',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       });
 
       const result = await handleUpdateReminder({
         action: 'update',
         id: 'rem-mv',
-        targetList: 'Personal',
+        list: 'Personal',
       });
 
       expect(result.isError).toBe(false);
@@ -690,23 +660,19 @@ describe('Tool Handlers', () => {
       });
     });
 
-    it('forwards a same-list targetList together with another edit', async () => {
+    it('forwards a same-list list together with another edit', async () => {
       mockReminderRepository.updateReminder.mockResolvedValue({
         id: 'rem-same',
         title: 'Renamed',
         isCompleted: false,
         list: 'Work',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       });
 
       const result = await handleUpdateReminder({
         action: 'update',
         id: 'rem-same',
-        targetList: 'Work',
+        list: 'Work',
         title: 'Renamed',
       });
 
@@ -726,18 +692,13 @@ describe('Tool Handlers', () => {
     it.each([
       { alarms: [0, 60] },
       { addAlarms: [15] },
-      { clearAlarms: true },
     ])('passes %j to the repository', async (fields) => {
       mockReminderRepository.updateReminder.mockResolvedValue({
         id: 'rem-al',
         title: 'Alarmed',
         isCompleted: false,
         list: 'Work',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       });
 
       const result = await handleUpdateReminder({
@@ -758,17 +719,13 @@ describe('Tool Handlers', () => {
         title: 'Uncomplete probe',
         isCompleted: false,
         list: 'Work',
-        notes: null,
-        url: null,
-        dueDate: null,
         priority: 0,
-        locationTrigger: null,
       });
 
       const result = await handleUpdateReminder({
         action: 'update',
         id: 'rem-uc',
-        completed: false,
+        isCompleted: false,
       });
 
       expect(result.isError).toBe(false);
@@ -783,11 +740,8 @@ describe('Tool Handlers', () => {
         title: 'Due update only',
         isCompleted: false,
         list: 'Work',
-        notes: null,
-        url: null,
         dueDate: '2024-03-25 18:00:00',
         priority: 0,
-        locationTrigger: null,
       });
 
       await handleUpdateReminder({
@@ -922,9 +876,6 @@ describe('Tool Handlers', () => {
         startDate: '2025-11-04T14:00:00+08:00',
         endDate: '2025-11-04T16:00:00+08:00',
         calendar: 'Work',
-        notes: null,
-        location: null,
-        url: null,
         isAllDay: false,
       };
       mockCalendarRepository.createEvent.mockResolvedValue(mockEvent);
@@ -933,7 +884,7 @@ describe('Tool Handlers', () => {
         title: 'New Event',
         startDate: '2025-11-04 14:00:00',
         endDate: '2025-11-04 16:00:00',
-        targetCalendar: 'Work',
+        calendar: 'Work',
         url: 'https://example.com/agenda',
         alarms: [15, 60],
         availability: 'free',
@@ -966,11 +917,11 @@ describe('Tool Handlers', () => {
     it.each([
       'Personal',
       '',
-    ])('rejects unsupported calendar moves when targetCalendar is %j instead of reporting a no-op as success', async (targetCalendar) => {
+    ])('rejects unsupported calendar moves when calendar is %j instead of reporting a no-op as success', async (calendar) => {
       const result = await handleUpdateCalendarEvent({
         action: 'update',
         id: 'event-456',
-        targetCalendar,
+        calendar,
       });
 
       expect(result.isError).toBe(true);
@@ -987,9 +938,6 @@ describe('Tool Handlers', () => {
         startDate: '2025-11-04T15:00:00+08:00',
         endDate: '2025-11-04T17:00:00+08:00',
         calendar: 'Work',
-        notes: null,
-        location: null,
-        url: null,
         isAllDay: false,
       };
       mockCalendarRepository.updateEvent.mockResolvedValue(mockEvent);
@@ -1014,7 +962,6 @@ describe('Tool Handlers', () => {
         clearURL: true,
         alarms: undefined,
         addAlarms: [5, 20],
-        clearAlarms: undefined,
         availability: 'tentative',
       });
       expect(result.structuredContent).toEqual({
@@ -1054,7 +1001,13 @@ describe('Tool Handlers', () => {
           source: 'apple-calendar-reminders',
           trust: 'untrusted',
         },
-        records: [{ event: invitedEvent, updated: 1 }],
+        records: [
+          {
+            id: invitedEvent.id,
+            title: invitedEvent.title,
+            invited: ['person@example.com'],
+          },
+        ],
       });
       expect(getJsonMirror(result)).toEqual(result.structuredContent);
     });
@@ -1127,8 +1080,8 @@ describe('Tool Handlers', () => {
         },
         records: [
           {
-            event: exceptedEvent,
-            excepted: '2025-11-11T15:00:00+08:00',
+            id: exceptedEvent.id,
+            occurrenceDate: '2025-11-11T15:00:00+08:00',
           },
         ],
       });

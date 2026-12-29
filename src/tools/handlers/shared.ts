@@ -6,6 +6,7 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { ZodSchema } from 'zod/v3';
 import type { ToolArguments } from '../../types/index.js';
+import { dropNulls } from '../../utils/helpers.js';
 import { validateInput } from '../../validation/schemas.js';
 import { type Page, summarizePage } from '../pagination.js';
 
@@ -39,7 +40,7 @@ export const createStructuredToolResult = <T>(
 ): CallToolResult => {
   const structuredContent: StructuredToolContent<T> = {
     provenance: TOOL_RESULT_PROVENANCE,
-    records: [...records],
+    records: dropNulls(records) as T[],
     ...(page && { page }),
   };
 

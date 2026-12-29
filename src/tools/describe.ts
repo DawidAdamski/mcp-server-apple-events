@@ -46,7 +46,7 @@ function quoteName(value: string): string {
 function showValue(name: string, value: unknown): string {
   if (value === null) return '(removed)';
   if (typeof value === 'string') {
-    return quote(value, name === 'note' || name === 'notes');
+    return quote(value, name === 'notes');
   }
   return JSON.stringify(value, (_key, inner) =>
     typeof inner === 'string' ? clean(inner) : inner,

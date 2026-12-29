@@ -223,7 +223,7 @@ describe('invitations', () => {
 });
 
 describe('event updates', () => {
-  const args = { id: 'e1', note: 'x\ny', url: null, alarms: [5, 10] };
+  const args = { id: 'e1', notes: 'x\ny', url: null, alarms: [5, 10] };
 
   it('counts attendees other than the user and shows the new values', async () => {
     calendar.findEventById.mockResolvedValue(
@@ -233,7 +233,7 @@ describe('event updates', () => {
     expect(result.hasAttendees).toBe(true);
     expect(result.text).toBe(
       ask(
-        'Change "Dentysta" on 2026-01-31 10:00? It has 2 other attendees. New values:\nnote: "x\ny"\nurl: (removed)\nalarms: [5,10]',
+        'Change "Dentysta" on 2026-01-31 10:00? It has 2 other attendees. New values:\nnotes: "x\ny"\nurl: (removed)\nalarms: [5,10]',
       ),
     );
   });
@@ -265,14 +265,14 @@ describe('any other write', () => {
   it('shows every value, cleaned and uncut', () => {
     const { text, key } = describeValues('reminders_write', 'create', {
       title: `a"\nid: "b${'x'.repeat(200)}`,
-      note: undefined,
-      completed: true,
+      notes: undefined,
+      isCompleted: true,
       locationTrigger: { title: 'Dom”', latitude: 1 },
       tags: ['a\u202Eb'],
     });
     expect(text).toBe(
       ask(
-        `Run reminders_write with these values?\naction: "create"\ntitle: "a' id: 'b${'x'.repeat(200)}"\ncompleted: true\nlocationTrigger: {"title":"Dom'","latitude":1}\ntags: ["a b"]`,
+        `Run reminders_write with these values?\naction: "create"\ntitle: "a' id: 'b${'x'.repeat(200)}"\nisCompleted: true\nlocationTrigger: {"title":"Dom'","latitude":1}\ntags: ["a b"]`,
       ),
     );
     expect(key).toBe(text);

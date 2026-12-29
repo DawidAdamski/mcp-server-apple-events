@@ -116,10 +116,9 @@ function overlaps(
 
 function alarms(
   existing: AlarmJSON[] | null | undefined,
-  data: Pick<UpdateEventData, 'alarms' | 'addAlarms' | 'clearAlarms'>,
+  data: Pick<UpdateEventData, 'alarms' | 'addAlarms'>,
 ) {
   // A missing list preserves local alarms in EventKit. An empty list removes them.
-  if (data.clearAlarms) return [];
   if (!data.alarms && !data.addAlarms) return existing;
   if (
     data.addAlarms &&
@@ -244,7 +243,7 @@ export class HttpCalendarRepository implements ICalendarRepository {
   private async save(event: EventJSON) {
     validateDates(event);
     await this.client.push(entity, [this.encryption.encryptEvent(event)]);
-    return event;
+    return mapSyncedEvent(event);
   }
 
   async createEvent(data: CreateEventData) {

@@ -1,5 +1,6 @@
 import { z } from 'zod/v3';
 import { CURSOR_PATTERN, RESPONSE, VALIDATION } from '../utils/constants.js';
+import { PRIORITY_NAMES } from '../utils/priority.js';
 import { parseReminderDueDate } from '../utils/reminderDateParser.js';
 import { describeUnknownField } from './unknownFields.js';
 
@@ -416,15 +417,7 @@ const DueWithinEnum = z
   .enum(['today', 'tomorrow', 'this-week', 'overdue', 'no-date'])
   .optional();
 
-const PriorityFilterEnum = z.enum(['high', 'medium', 'low', 'none']).optional();
-
-const PriorityValueSchema = z
-  .number()
-  .int()
-  .refine((val) => [0, 1, 5, 9].includes(val), {
-    message: 'Priority must be 0 (none), 1 (high), 5 (medium), or 9 (low)',
-  })
-  .optional();
+const PrioritySchema = z.enum(PRIORITY_NAMES).optional();
 
 const AvailabilitySchema = z
   .enum(['not-supported', 'busy', 'free', 'tentative', 'unavailable'])
@@ -574,37 +567,31 @@ function checkAlarmModes(
   value: {
     alarms?: number[] | undefined;
     addAlarms?: number[] | undefined;
-    clearAlarms?: boolean | undefined;
   },
   ctx: z.RefinementCtx,
 ): void {
-  const alarmModes = [
-    value.alarms !== undefined,
-    value.addAlarms !== undefined,
-    value.clearAlarms === true,
-  ].filter(Boolean).length;
-  if (alarmModes > 1) {
+  if (value.alarms !== undefined && value.addAlarms !== undefined) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['alarms'],
-      message: 'Choose only one of alarms, addAlarms, or clearAlarms.',
+      message: 'Choose only one of alarms or addAlarms.',
     });
   }
 }
 
 const TargetListSchema = SafeListNameSchema.refine(
   (value) => value === undefined || value.trim() !== '',
-  'Provide a nonblank targetList or omit it.',
+  'Provide a nonblank list or omit it.',
 );
 
 /** Fields accepted by `event reminders create`. */
 const BaseReminderFields = {
   title: SafeTextSchema,
   dueDate: SafeDateSchema,
-  note: SafeNoteSchema,
+  notes: SafeNoteSchema,
   url: SafeUrlSchema,
-  targetList: TargetListSchema,
-  priority: PriorityValueSchema,
+  list: TargetListSchema,
+  priority: PrioritySchema,
   tags: TagArraySchema,
   subtasks: SubtaskTitleArraySchema,
   recurrence: ReminderRecurrenceSchema.optional(),
@@ -670,14 +657,14 @@ function checkIdAlone(value: { id?: string }, ctx: z.RefinementCtx): void {
 export const ReadRemindersSchema = z
   .object({
     id: SafeIdSchema.optional(),
-    filterList: SafeListNameSchema,
+    list: SafeListNameSchema,
     showCompleted: z.boolean().optional(),
     search: SafeSearchSchema,
     dueWithin: DueWithinEnum,
-    filterPriority: PriorityFilterEnum,
-    filterRecurring: z.boolean().optional(),
-    filterLocationBased: z.boolean().optional(),
-    filterTags: TagArraySchema,
+    priority: PrioritySchema,
+    isRecurring: z.literal(true).optional(),
+    hasLocationTrigger: z.literal(true).optional(),
+    tags: TagArraySchema,
     startDate: SafeDateSchema,
     endDate: SafeDateSchema,
     ...PagingFields,
@@ -708,15 +695,14 @@ export const UpdateReminderSchema = z
     id: SafeIdSchema,
     alarms: AlarmMinutesSchema.optional(),
     addAlarms: AlarmMinutesSchema.optional(),
-    clearAlarms: z.boolean().optional(),
     title: SafeTextSchema.optional(),
     startDate: SafeDateSchema,
     dueDate: SafeDateSchema,
-    note: SafeNoteSchema,
+    notes: SafeNoteSchema,
     url: SafeUrlSchema,
-    completed: z.boolean().optional(),
-    targetList: TargetListSchema,
-    priority: PriorityValueSchema,
+    isCompleted: z.boolean().optional(),
+    list: TargetListSchema,
+    priority: PrioritySchema,
     tags: TagArraySchema,
     addTags: TagArraySchema,
     removeTags: TagArraySchema,
@@ -765,23 +751,23 @@ export const DeleteReminderSchema = z.strictObject({
 // (bare `yyyy-MM-dd` without a time component).
 const TimeZoneSchema = z
   .string()
-  .min(1, 'Timezone cannot be empty')
-  .max(128, 'Timezone cannot exceed 128 characters')
+  .min(1, 'Time zone cannot be empty')
+  .max(128, 'Time zone cannot exceed 128 characters')
   .optional();
 
 export const CreateCalendarEventSchema = z.strictObject({
   title: SafeTextSchema,
   startDate: createRequiredDateSchema('Start date'),
   endDate: createRequiredDateSchema('End date'),
-  note: SafeNoteSchema,
+  notes: SafeNoteSchema,
   location: createSafeTextSchema(
     0,
     VALIDATION.MAX_LOCATION_LENGTH,
     'Location',
     true,
   ),
-  targetCalendar: SafeListNameSchema,
-  timezone: TimeZoneSchema,
+  calendar: SafeListNameSchema,
+  timeZone: TimeZoneSchema,
   url: SafeUrlSchema,
   alarms: AlarmMinutesSchema.optional(),
   availability: WritableAvailabilitySchema,
@@ -790,7 +776,7 @@ export const CreateCalendarEventSchema = z.strictObject({
 export const ReadCalendarEventsSchema = z
   .strictObject({
     id: SafeIdSchema.optional(),
-    filterCalendar: SafeListNameSchema,
+    calendar: SafeListNameSchema,
     search: SafeSearchSchema,
     availability: AvailabilitySchema,
     startDate: SafeDateSchema,
@@ -820,30 +806,29 @@ export const AttendeesSchema = z
 export const UpdateCalendarEventSchema = z
   .object({
     id: SafeIdSchema,
-    targetCalendar: SafeListNameSchema,
+    calendar: SafeListNameSchema,
     title: SafeTextSchema.optional(),
     startDate: SafeDateSchema,
     endDate: SafeDateSchema,
-    note: SafeNoteSchema,
+    notes: SafeNoteSchema,
     location: createSafeTextSchema(
       0,
       VALIDATION.MAX_LOCATION_LENGTH,
       'Location',
       true,
     ),
-    timezone: TimeZoneSchema,
+    timeZone: TimeZoneSchema,
     url: SafeUrlSchema.nullable(),
     alarms: AlarmMinutesSchema.optional(),
     addAlarms: AlarmMinutesSchema.optional(),
-    clearAlarms: z.boolean().optional(),
     availability: WritableAvailabilitySchema,
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.targetCalendar !== undefined) {
+    if (value.calendar !== undefined) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ['targetCalendar'],
+        path: ['calendar'],
         message:
           'Moving a calendar event to another calendar is not supported by the underlying `event` CLI. Move it in Calendar.app, or delete and recreate it in the target calendar.',
       });
@@ -1031,7 +1016,7 @@ export const UpdateSubtaskSchema = z.strictObject({
   reminderId: SafeIdSchema,
   subtaskId: SubtaskIdSchema,
   title: SubtaskTitleSchema.optional(),
-  completed: z.boolean().optional(),
+  isCompleted: z.boolean().optional(),
 });
 
 export const DeleteSubtaskSchema = z.strictObject({

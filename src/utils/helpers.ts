@@ -70,6 +70,19 @@ export function nullToUndefined<T>(obj: T, fields: (keyof T)[]): T {
   return result as T;
 }
 
+/** Removes null and undefined at every level. Arrays lose their null items. */
+export function dropNulls(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.filter((item) => item != null).map(dropNulls);
+  }
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, item]) => item != null)
+      .map(([key, item]) => [key, dropNulls(item)]),
+  );
+}
+
 /**
  * String manipulation utilities
  */
@@ -93,17 +106,16 @@ export function formatMultilineNotes(notes: string): string {
 
 /**
  * Appends the alarm flags shared by `event reminders update` and
- * `event calendar update`. An empty `alarms` array clears, like `clearAlarms`.
+ * `event calendar update`. An empty `alarms` array clears.
  */
 export function addAlarmUpdateArgs(
   args: string[],
   data: {
     alarms?: number[] | undefined;
     addAlarms?: number[] | undefined;
-    clearAlarms?: boolean | undefined;
   },
 ): void {
-  if (data.clearAlarms || data.alarms?.length === 0) {
+  if (data.alarms?.length === 0) {
     args.push('--clear-alarms');
   } else {
     for (const minutes of data.alarms ?? []) {

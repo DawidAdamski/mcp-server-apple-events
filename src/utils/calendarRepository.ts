@@ -346,7 +346,7 @@ class CalendarRepository implements ICalendarRepository {
       }));
   }
 
-  async createEvent(data: CreateEventData): Promise<EventJSON> {
+  async createEvent(data: CreateEventData): Promise<CalendarEvent> {
     const args: string[] = ['calendar', 'create'];
     addArg(args, '--title', data.title);
     addArg(args, '--start', data.startDate);
@@ -361,10 +361,10 @@ class CalendarRepository implements ICalendarRepository {
       addArg(args, '--alarm', String(minutes));
     }
     args.push('--json');
-    return normalizeEventJSON(await executeEventCliJson<EventJSON>(args));
+    return mapEvent(await executeEventCliJson<EventJSON>(args));
   }
 
-  async updateEvent(data: UpdateEventData): Promise<EventJSON> {
+  async updateEvent(data: UpdateEventData): Promise<CalendarEvent> {
     const args: string[] = ['calendar', 'update'];
     addArg(args, '--id', data.id);
     addOptionalArg(args, '--title', data.title);
@@ -381,7 +381,7 @@ class CalendarRepository implements ICalendarRepository {
     addOptionalArg(args, '--availability', data.availability);
     addAlarmUpdateArgs(args, data);
     args.push('--json');
-    return normalizeEventJSON(await executeEventCliJson<EventJSON>(args));
+    return mapEvent(await executeEventCliJson<EventJSON>(args));
   }
 
   /**

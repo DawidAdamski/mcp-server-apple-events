@@ -606,7 +606,7 @@ describe('CalendarRepository (event CLI backend)', () => {
       await calendarRepository.updateEvent({
         id: 'evt-1',
         clearURL: true,
-        clearAlarms: true,
+        alarms: [],
       });
 
       expect(mockJson).toHaveBeenCalledWith([

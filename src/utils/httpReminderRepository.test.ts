@@ -1,6 +1,7 @@
 import type { ListJSON, ReminderJSON } from '../types/repository.js';
 import type { D1SyncClient } from './d1SyncClient.js';
 import { EventEncryption } from './eventEncryption.js';
+import { dropNulls } from './helpers.js';
 import { HttpReminderRepository } from './httpReminderRepository.js';
 import { NotSupportedInThisModeError } from './networkConfig.js';
 
@@ -336,7 +337,7 @@ describe('D1 reminder writes', () => {
       startDate: '2028-02-29',
     });
     expect(updated).toMatchObject({
-      ...original,
+      ...(dropNulls(original) as Row),
       title: 'Reviewed',
       priority: 0,
       startDate: '2028-02-29',
@@ -347,7 +348,7 @@ describe('D1 reminder writes', () => {
     expect(JSON.stringify(client.push.mock.calls)).not.toMatch(
       /Home|draft|weekly|example.org|relativeOffset/,
     );
-    rows[0] = seal(updated as Row);
+    rows[0] = client.push.mock.calls[0]?.[1][0] as Row;
     const reopened = await repository.updateReminder({
       id: 'r1',
       isCompleted: false,
@@ -355,9 +356,9 @@ describe('D1 reminder writes', () => {
     });
     expect(reopened).toMatchObject({
       isCompleted: false,
-      completionDate: null,
       notes: '',
     });
+    expect(reopened.completionDate).toBeUndefined();
     await repository.deleteReminder('r1');
     expect(client.delete).toHaveBeenCalledWith('reminders', 'r1');
   });

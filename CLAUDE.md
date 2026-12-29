@@ -49,7 +49,8 @@ src/
 │   ├── definitions.ts    # MCP tool schemas
 │   ├── index.ts          # Tool routing: dispatches to handlers
 │   ├── pagination.ts     # Pages and cursors for list reads
-│   ├── records.ts        # Sort keys and concise records
+│   ├── records.ts        # Returned records: concise, full, sort keys
+│   ├── outputSchemas.ts  # Published result schemas
 │   ├── describe.ts       # Approval questions; cleans stored text
 │   └── handlers/         # Domain-specific CRUD handlers
 │       ├── reminderHandlers.ts
@@ -186,7 +187,7 @@ All prompts use a three-tier confidence system for recommendations. Confidence r
 **HIGH CONFIDENCE (>80%) — Awaiting confirmation**
 
 Recommendation: Mark "Complete project documentation" as complete
-  - Tool: reminders_write, action: update, id: D15A5A2B-EEDB-42DB-A368-9748F1400326, completed: true
+  - Tool: reminders_write, action: update, id: D15A5A2B-EEDB-42DB-A368-9748F1400326, isCompleted: true
   - Rationale: Note contains complete research content, task appears finished
 ```
 

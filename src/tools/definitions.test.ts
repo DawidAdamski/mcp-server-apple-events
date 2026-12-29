@@ -92,8 +92,7 @@ describe('Tools Definitions', () => {
       expect(tool?.description).toMatch(/stays silent unless alarms is set/);
       expect(properties).toHaveProperty('alarms');
       expect(properties).toHaveProperty('addAlarms');
-      expect(properties).toHaveProperty('clearAlarms');
-      expect(properties.targetList?.description).toMatch(/returned id/i);
+      expect(properties.list?.description).toMatch(/returned id/i);
     });
 
     it('names only registered tools in descriptions', () => {

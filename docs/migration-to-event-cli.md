@@ -65,9 +65,9 @@ so values set inside Reminders.app or Calendar.app remain visible.
 | Field | Action | Workaround |
 | --- | --- | --- |
 | `location` (reminder text) | create / update | Set the reminder's location text from Reminders.app. |
-| `completionDate` | update | Use `completed: true` to mark complete (timestamp is set by EventKit automatically). |
+| `completionDate` | update | Use `isCompleted: true` to mark complete (timestamp is set by EventKit automatically). |
 | `startDate` | create | Set it via `update` after creation; `update` still accepts `startDate`. |
-| `completed` | create | Create the reminder first, then call `update` with `completed: true`. |
+| `isCompleted` | create | Create the reminder first, then call `update` with `isCompleted: true`. |
 | `isCompleted: false` | update | Supported — `--completed false` un-completes (requires `event` CLI >= 0.5.0, commit 564bd4b). |
 
 Set `locationTrigger` on reminder creation or update to supply the title,
@@ -79,9 +79,9 @@ The CLI does not geocode addresses.
 Reminder `create` and `update` accept `alarms`, an array of minutes before the
 due date (`0` is at the due time). A timed reminder does not notify without one,
 and alarms need a due date with a time. `update` replaces the time-based alarms
-with `alarms`, appends with `addAlarms`, or removes them with `clearAlarms` or
-an empty array; use only one of the three. Location alarms are not changed.
-`update` with `targetList` moves the reminder to that list. Some systems and
+with `alarms` (an empty array removes them) or appends with `addAlarms`; use only
+one of the two. Location alarms are not changed.
+`update` with `list` moves the reminder to that list. Some systems and
 shared lists give the moved reminder a new ID, which the response carries.
 
 Reminder `create` and `update` accept a `recurrence` object with `frequency`
@@ -109,8 +109,8 @@ accepts date-only `dueDate` values for all-day reminders.
 | `recurrenceRules`, `clearRecurrence` | create / update | Configure recurrence in Calendar.app. |
 | `structuredLocation` | create / update | Use the plain `location` text field instead. |
 | `isAllDay` | create / update | Pass dates as bare `YYYY-MM-DD` (no time) to create an all-day event; `event` infers it from the format. |
-| `targetCalendar` | update | `event` cannot move an event between calendars. Delete and recreate in the target calendar. |
-| `filterAccount` | read | `event` does not surface EventKit account info. Filter by `filterCalendar` instead. |
+| `calendar` | update | `event` cannot move an event between calendars. Delete and recreate in the target calendar. |
+| `filterAccount` | read | `event` does not surface EventKit account info. Filter by `calendar` instead. |
 | `span` (on update) | update | Update always saves with `EKSpan.thisEvent`. `delete` still respects `span: 'this-event' | 'future-events'`. |
 | `attendees` | invite | **Supported — bypasses the `event` CLI.** See below. |
 | `occurrenceDate` | delete | **Supported — bypasses the `event` CLI.** See below. |

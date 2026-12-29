@@ -373,7 +373,7 @@ class ReminderRepository implements IReminderRepository {
     return lists.map(mapList);
   }
 
-  async createReminder(data: CreateReminderData): Promise<ReminderJSON> {
+  async createReminder(data: CreateReminderData): Promise<Reminder> {
     const args: string[] = ['reminders', 'create'];
     addArg(args, '--title', data.title);
     addOptionalArg(args, '--list', data.list);
@@ -389,10 +389,12 @@ class ReminderRepository implements IReminderRepository {
     // Skip the AdvancedReminderEdit Shortcut path — tags / subtasks live in
     // the notes field (see tagUtils / subtaskUtils).
     args.push('--no-shortcuts', '--json');
-    return executeEventCliJson<ReminderJSON>(args);
+    return ReminderRepository.mapReminder(
+      await executeEventCliJson<ReminderJSON>(args),
+    );
   }
 
-  async updateReminder(data: UpdateReminderData): Promise<ReminderJSON> {
+  async updateReminder(data: UpdateReminderData): Promise<Reminder> {
     const args: string[] = ['reminders', 'update'];
     addArg(args, '--id', data.id);
     addOptionalArg(args, '--title', data.newTitle);
@@ -415,7 +417,9 @@ class ReminderRepository implements IReminderRepository {
       args.push('--clear-location');
     }
     args.push('--no-shortcuts', '--json');
-    return executeEventCliJson<ReminderJSON>(args);
+    return ReminderRepository.mapReminder(
+      await executeEventCliJson<ReminderJSON>(args),
+    );
   }
 
   async deleteReminder(id: string): Promise<void> {

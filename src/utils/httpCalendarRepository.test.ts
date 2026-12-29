@@ -120,10 +120,10 @@ describe('network calendar', () => {
     });
     expect(event).toMatchObject({
       isAllDay: true,
-      timeZone: null,
       dateFormatVersion: 1,
       alarms: [{ relativeOffset: -600 }],
     });
+    expect(event.timeZone).toBeUndefined();
     expect(client.push).toHaveBeenCalledWith('calendar_events', [
       expect.objectContaining({ id: event.id, notes: 'sealed' }),
     ]);
@@ -266,7 +266,7 @@ it('includes a single-day event and the last occupied day of a multi-day event',
 });
 it('writes a present, empty alarm list to clear alarms on the next sync', async () => {
   const { repo, codec } = setup();
-  await repo.updateEvent({ id: '123', clearAlarms: true });
+  await repo.updateEvent({ id: '123', alarms: [] });
   expect(codec.encryptEvent).toHaveBeenCalledWith(
     expect.objectContaining({ alarms: [] }),
   );

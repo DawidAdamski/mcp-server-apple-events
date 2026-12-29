@@ -175,7 +175,6 @@ export interface UpdateReminderData {
   list?: string | undefined;
   alarms?: number[] | undefined;
   addAlarms?: number[] | undefined;
-  clearAlarms?: boolean | undefined;
   locationTrigger?: LocationTriggerInput;
   clearLocationTrigger?: boolean;
 }
@@ -210,7 +209,6 @@ export interface UpdateEventData {
   clearURL?: boolean;
   alarms?: number[];
   addAlarms?: number[];
-  clearAlarms?: boolean;
   availability?: 'busy' | 'free' | 'tentative' | 'unavailable';
 }
 
@@ -234,8 +232,8 @@ export interface IReminderRepository {
     endDate?: string;
   }): Promise<Reminder[]>;
   findAllLists(): Promise<ReminderList[]>;
-  createReminder(data: CreateReminderData): Promise<ReminderJSON>;
-  updateReminder(data: UpdateReminderData): Promise<ReminderJSON>;
+  createReminder(data: CreateReminderData): Promise<Reminder>;
+  updateReminder(data: UpdateReminderData): Promise<Reminder>;
   deleteReminder(id: string): Promise<void>;
   createReminderList(name: string): Promise<ReminderList>;
   updateReminderList(
@@ -265,8 +263,8 @@ export interface ICalendarRepository {
     startDate?: string;
     endDate?: string;
   }): Promise<Calendar[]>;
-  createEvent(data: CreateEventData): Promise<EventJSON>;
-  updateEvent(data: UpdateEventData): Promise<EventJSON>;
+  createEvent(data: CreateEventData): Promise<CalendarEvent>;
+  updateEvent(data: UpdateEventData): Promise<CalendarEvent>;
   deleteEvent(id: string, span?: 'this-event' | 'future-events'): Promise<void>;
   /**
    * Invites addresses to an existing event. Routed through Calendar.app

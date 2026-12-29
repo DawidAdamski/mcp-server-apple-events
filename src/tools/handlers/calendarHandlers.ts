@@ -16,7 +16,7 @@ import {
   UpdateCalendarEventSchema,
 } from '../../validation/schemas.js';
 import { selectPage } from '../pagination.js';
-import { conciseEvent, eventKey } from '../records.js';
+import { conciseEvent, eventKey, fullEvent } from '../records.js';
 import {
   createStructuredToolResult,
   extractAndValidateArgs,
@@ -34,15 +34,17 @@ export const handleCreateCalendarEvent = async (
       title: validatedArgs.title,
       startDate: validatedArgs.startDate,
       endDate: validatedArgs.endDate,
-      calendar: validatedArgs.targetCalendar,
-      notes: validatedArgs.note,
+      calendar: validatedArgs.calendar,
+      notes: validatedArgs.notes,
       location: validatedArgs.location,
-      timeZone: validatedArgs.timezone,
+      timeZone: validatedArgs.timeZone,
       url: validatedArgs.url,
       alarms: validatedArgs.alarms,
       availability: validatedArgs.availability,
     });
-    return createStructuredToolResult('Created calendar event.', [event]);
+    return createStructuredToolResult('Created calendar event.', [
+      fullEvent(event),
+    ]);
   }, 'create calendar event');
 };
 
@@ -59,17 +61,18 @@ export const handleUpdateCalendarEvent = async (
       title: validatedArgs.title,
       startDate: validatedArgs.startDate,
       endDate: validatedArgs.endDate,
-      notes: validatedArgs.note,
+      notes: validatedArgs.notes,
       location: validatedArgs.location,
-      timeZone: validatedArgs.timezone,
+      timeZone: validatedArgs.timeZone,
       url: validatedArgs.url ?? undefined,
       clearURL: validatedArgs.url === null,
       alarms: validatedArgs.alarms,
       addAlarms: validatedArgs.addAlarms,
-      clearAlarms: validatedArgs.clearAlarms,
       availability: validatedArgs.availability,
     });
-    return createStructuredToolResult('Updated calendar event.', [event]);
+    return createStructuredToolResult('Updated calendar event.', [
+      fullEvent(event),
+    ]);
   }, 'update calendar event');
 };
 
@@ -81,12 +84,12 @@ export const handleInviteCalendarAttendees = async (
       args,
       InviteCalendarAttendeesSchema,
     );
-    const { event, updated } = await getRepositories().calendar.addAttendees(
+    const { event } = await getRepositories().calendar.addAttendees(
       id,
       attendees,
     );
     return createStructuredToolResult('Invited calendar attendees.', [
-      { event, updated },
+      { id, title: event.title, invited: attendees },
     ]);
   }, 'invite calendar attendees');
 };
@@ -104,13 +107,12 @@ export const handleDeleteCalendarEvent = async (
     // silently no-ops on any later one. Naming the occurrence routes the write
     // over CalDAV, which can address it.
     if (validatedArgs.occurrenceDate) {
-      const { event, excepted } =
-        await getRepositories().calendar.exceptOccurrence(
-          validatedArgs.id,
-          validatedArgs.occurrenceDate,
-        );
+      await getRepositories().calendar.exceptOccurrence(
+        validatedArgs.id,
+        validatedArgs.occurrenceDate,
+      );
       return createStructuredToolResult('Excepted calendar occurrence.', [
-        { event, excepted },
+        { id: validatedArgs.id, occurrenceDate: validatedArgs.occurrenceDate },
       ]);
     }
 
@@ -137,20 +139,22 @@ export const handleReadCalendarEvents = async (
       const event = await getRepositories().calendar.findEventById(
         validatedArgs.id,
       );
-      return createStructuredToolResult('Read calendar events.', [event]);
+      return createStructuredToolResult('Read calendar events.', [
+        fullEvent(event),
+      ]);
     }
 
     const events = await getRepositories().calendar.findEvents({
       startDate: validatedArgs.startDate,
       endDate: validatedArgs.endDate,
-      calendarName: validatedArgs.filterCalendar,
+      calendarName: validatedArgs.calendar,
       search: validatedArgs.search,
       availability: validatedArgs.availability,
     });
 
     const { records, page } = selectPage(events, {
       keyOf: eventKey,
-      render: validatedArgs.detail === 'full' ? (e) => e : conciseEvent,
+      render: validatedArgs.detail === 'full' ? fullEvent : conciseEvent,
       renderSmall: conciseEvent,
       limit: validatedArgs.limit,
       cursor: validatedArgs.cursor,

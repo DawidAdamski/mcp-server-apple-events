@@ -202,7 +202,7 @@ describe('write confirmation over MCP', () => {
       arguments: {
         action: 'update',
         id: 'r1',
-        targetList: 'Work',
+        list: 'Work',
         url: 'https://example.org',
         locationTrigger: { title: 'Library', latitude: 10, longitude: -20 },
         alarms: [0, 60],
@@ -324,7 +324,7 @@ describe('write confirmation over MCP', () => {
     await connect();
     const request = {
       name: 'calendar_write',
-      arguments: { action: 'update', id: 'private-item', note: forgedText },
+      arguments: { action: 'update', id: 'private-item', notes: forgedText },
     };
     client.setRequestHandler(ElicitRequestSchema, async (elicitation) => {
       expect(elicitation.params).toMatchObject({
@@ -336,7 +336,7 @@ describe('write confirmation over MCP', () => {
       });
       const message = elicitation.params.message;
       expect(message).toContain('Run calendar_write with these values?');
-      expect(message).toContain(`note: "${forgedText}"`);
+      expect(message).toContain(`notes: "${forgedText}"`);
       return confirm();
     });
     confirm.mockResolvedValueOnce({
@@ -412,7 +412,7 @@ describe('write confirmation over MCP', () => {
       arguments: {
         action: 'update',
         id: 'example',
-        note: 'n'.repeat(MAX_FORM_LENGTH),
+        notes: 'n'.repeat(MAX_FORM_LENGTH),
       },
     });
     expect(await text(result)).toMatch(/^The text is too long/);

@@ -72,7 +72,7 @@ it('routes handler writes and reads only through the selected network backend', 
         title: 'Trip',
         startDate: '2027-02-01',
         endDate: '2027-02-02',
-        note: 'private notes',
+        notes: 'private notes',
         location: 'private place',
       });
       expect(created.isError).toBe(false);

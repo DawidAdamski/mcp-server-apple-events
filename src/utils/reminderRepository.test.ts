@@ -481,7 +481,7 @@ describe('ReminderRepository (event CLI backend)', () => {
       'weekly',
       'monthly',
       'yearly',
-    ] as const)('writes a %s rule and preserves the CLI JSON response', async (frequency) => {
+    ] as const)('writes a %s rule and returns the saved rule', async (frequency) => {
       const saved = reminderFixture({
         recurrenceRules: [{ frequency, interval: 2, occurrenceCount: 5 }],
       });
@@ -504,7 +504,9 @@ describe('ReminderRepository (event CLI backend)', () => {
         '--no-shortcuts',
         '--json',
       ]);
-      expect(result).toEqual(saved);
+      expect(result.recurrenceRules).toMatchObject([
+        { frequency, interval: 2, occurrenceCount: 5 },
+      ]);
     });
 
     it('sends recurrence and location together', async () => {
@@ -839,10 +841,7 @@ describe('ReminderRepository (event CLI backend)', () => {
       expect(argv()).not.toContain('--clear-alarms');
     });
 
-    it.each([
-      { alarms: [] },
-      { clearAlarms: true },
-    ])('sends --clear-alarms for %j', async (fields) => {
+    it.each([{ alarms: [] }])('sends --clear-alarms for %j', async (fields) => {
       mockJson.mockResolvedValueOnce(reminderFixture());
 
       await reminderRepository.updateReminder({ id: 'rem-1', ...fields });

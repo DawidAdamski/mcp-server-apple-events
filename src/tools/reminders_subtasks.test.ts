@@ -143,7 +143,8 @@ describe('reminders_subtasks_write tool', () => {
         expect.objectContaining({
           records: [
             {
-              id: 'aabbccdd',
+              reminderId: 'reminder-123',
+              subtaskId: 'aabbccdd',
               title: 'Renamed first subtask',
               isCompleted: false,
             },
@@ -153,7 +154,7 @@ describe('reminders_subtasks_write tool', () => {
     });
 
     it.each([
-      [{ completed: true }, 'First subtask', true],
+      [{ isCompleted: true }, 'First subtask', true],
       [{ title: '  Trimmed title  ' }, 'Trimmed title', false],
     ])('returns the persisted state for %j', async (changes, title, isCompleted) => {
       mockRepo.findReminderById.mockResolvedValue(reminderWithTwoSubtasks);
@@ -167,7 +168,14 @@ describe('reminders_subtasks_write tool', () => {
       expect(result.isError).toBe(false);
       expect(result.structuredContent).toEqual(
         expect.objectContaining({
-          records: [{ id: 'aabbccdd', title, isCompleted }],
+          records: [
+            {
+              reminderId: 'reminder-123',
+              subtaskId: 'aabbccdd',
+              title,
+              isCompleted,
+            },
+          ],
         }),
       );
       const persistedNotes = mockRepo.updateReminder.mock.calls[0][0].notes;

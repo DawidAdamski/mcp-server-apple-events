@@ -159,7 +159,7 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 服务器处理自然语言请求，与 Apple 原生提醒事项和日历应用交互，并返回格式化结果。
 
-> 带时间的提醒事项只有设置了 `alarms` 才会发通知：数值为到期时间之前的分钟数，`[0]` 表示到期时通知。闹钟要求到期日期包含时间。更新时，`alarms` 替换时间闹钟，`addAlarms` 追加，`clearAlarms` 清除。更新时设置 `targetList` 可将提醒移到其他列表；部分系统和共享列表会为移动后的提醒分配新 ID，请使用返回的 ID。位置提醒和定时闹钟可分别设置。
+> 带时间的提醒事项只有设置了 `alarms` 才会发通知：数值为到期时间之前的分钟数，`[0]` 表示到期时通知。闹钟要求到期日期包含时间。更新时，`alarms` 替换时间闹钟，`addAlarms` 追加，空的 `alarms` 数组清除。更新时设置 `list` 可将提醒移到其他列表；部分系统和共享列表会为移动后的提醒分配新 ID，请使用返回的 ID。位置提醒和定时闹钟可分别设置。
 
 创建或更新提醒事项时，用 `locationTrigger` 提供地点名称 `title`、纬度 `latitude` 和经度 `longitude`。
 坐标为必填项，无需向外部服务发送地址。半径 `radius` 默认 100 米。
@@ -228,9 +228,9 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
   "action": "create",
   "title": "买杂货",
   "dueDate": "2024-03-25 18:00:00",
-  "targetList": "购物",
-  "note": "别忘了牛奶和鸡蛋",
-  "priority": 1,
+  "list": "购物",
+  "notes": "别忘了牛奶和鸡蛋",
+  "priority": "high",
   "tags": ["shopping", "errands"],
   "subtasks": ["牛奶", "鸡蛋", "面包"]
 }
@@ -239,19 +239,19 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 `reminders_read`:
 
 ```json
-{ "filterList": "工作", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
+{ "list": "工作", "dueWithin": "today", "priority": "high", "tags": ["urgent"] }
 ```
 
 `reminders_write`:
 
 ```json
-{ "action": "update", "id": "reminder-123", "completed": false, "addTags": ["followup"] }
+{ "action": "update", "id": "reminder-123", "isCompleted": false, "addTags": ["followup"] }
 ```
 
 `reminders_subtasks_write`:
 
 ```json
-{ "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "completed": true }
+{ "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "isCompleted": true }
 ```
 
 `reminders_lists_write`:
@@ -263,7 +263,7 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 `calendar_write`:
 
 ```json
-{ "action": "create", "title": "Team standup", "startDate": "2026-05-04 09:00:00", "endDate": "2026-05-04 09:30:00", "targetCalendar": "工作" }
+{ "action": "create", "title": "Team standup", "startDate": "2026-05-04 09:00:00", "endDate": "2026-05-04 09:30:00", "calendar": "工作" }
 ```
 
 `calendar_invite`:

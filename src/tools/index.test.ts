@@ -59,7 +59,7 @@ const CHANGES = [
       action: 'create',
       title: 'Test',
       dueDate: '2024-12-25 18:00:00',
-      targetList: 'Work',
+      list: 'Work',
       url: 'https://example.com/task',
     },
     handlers.handleCreateReminder,
@@ -86,7 +86,7 @@ const CHANGES = [
   ],
   [
     'reminders_subtasks_write',
-    { action: 'update', reminderId: '1', subtaskId: 'aa', completed: true },
+    { action: 'update', reminderId: '1', subtaskId: 'aa', isCompleted: true },
     handlers.handleUpdateSubtask,
   ],
   [
@@ -415,7 +415,7 @@ describe('handleToolCall', () => {
     ],
     [
       'calendar_write',
-      { action: 'update', id: '1', targetCalendar: 'Work' },
+      { action: 'update', id: '1', calendar: 'Work' },
       'another calendar is not supported',
     ],
     [
@@ -425,8 +425,8 @@ describe('handleToolCall', () => {
     ],
     [
       'reminders_write',
-      { action: 'create', title: 'x', targetList: '  ' },
-      'nonblank targetList',
+      { action: 'create', title: 'x', list: '  ' },
+      'nonblank list',
     ],
     ['reminders_read', { id: '1', limit: 5 }, 'id: Send id without other'],
     ['calendar_read', { id: '1', detail: 'full' }, 'id: Send id without other'],
@@ -492,7 +492,7 @@ describe('handleToolCall', () => {
     [
       'reminders_read',
       { action: 'delete' },
-      'Unknown field "action". Allowed fields: id, filterList, showCompleted, search, dueWithin, filterPriority, filterRecurring, filterLocationBased, filterTags, startDate, endDate, limit, cursor, detail.',
+      'Unknown field "action". Allowed fields: id, list, showCompleted, search, dueWithin, priority, isRecurring, hasLocationTrigger, tags, startDate, endDate, limit, cursor, detail.',
     ],
     [
       'reminders_lists_read',

@@ -10,6 +10,9 @@
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { DUE_WITHIN_OPTIONS } from '../types/index.js';
 import { RESPONSE, type ToolName } from '../utils/constants.js';
+import { PRIORITY_NAMES } from '../utils/priority.js';
+
+import { OUTPUT_SCHEMAS } from './outputSchemas.js';
 
 type Properties = NonNullable<Tool['inputSchema']['properties']>;
 
@@ -25,6 +28,11 @@ const strings = (description: string) => ({
 });
 const text = (description: string) => ({ type: 'string', description });
 const flag = (description: string) => ({ type: 'boolean', description });
+const onlyTrue = (description: string) => ({
+  type: 'boolean',
+  const: true,
+  description,
+});
 
 /** Fields that name the operation of a tool with several of them. */
 const action = (...values: string[]) => ({
@@ -71,20 +79,20 @@ const REMINDER_WRITE_FIELDS: Properties = {
   dueDate: text(
     "Due date. Use 'YYYY-MM-DD' (no time) for an all-day reminder, which Reminders.app shows as a day without a time. For a specific time use 'YYYY-MM-DD HH:mm:ss' (local time without timezone, e.g., '2025-11-04 18:00:00'). Also supports 'YYYY-MM-DDTHH:mm:ss' or ISO 8601 with timezone (e.g., '2025-10-30T04:00:00Z'). When no timezone is specified, the time is interpreted as local time.",
   ),
-  note: text('Additional notes for the reminder.'),
+  notes: text('Additional notes for the reminder.'),
   url: {
     type: 'string',
     description:
       'A URL to associate with the reminder. This sets the EventKit URL field, which Reminders.app does not show in the note; it is visible to EventKit clients and to the Shortcut the CLI can invoke.',
     format: 'uri',
   },
-  completed: flag('Update only. Mark the reminder as completed/uncompleted.'),
+  isCompleted: flag('Update only. Mark the reminder as completed/uncompleted.'),
   priority: {
-    type: 'integer',
-    enum: [0, 1, 5, 9],
-    description: 'Priority level: 0=none, 1=high, 5=medium, 9=low.',
+    type: 'string',
+    enum: PRIORITY_NAMES,
+    description: 'Priority level.',
   },
-  targetList: text(
+  list: text(
     'List name for create. On update, moves the reminder to this list. A move may give the reminder a new ID on some systems, so use the returned id afterwards.',
   ),
   tags: strings(
@@ -155,13 +163,10 @@ const REMINDER_WRITE_FIELDS: Properties = {
     'Update only. Remove the repeat rule. Cannot be true when recurrence is supplied.',
   ),
   alarms: minutes(
-    'Notification times, in minutes before the due date; [0] notifies at the due time. Without alarms a timed reminder does not notify. Needs a due date with a time. Create sets these alarms; update replaces all time-based alarms. On update, use an empty array or clearAlarms=true to remove them. Location alarms are not changed.',
+    'Notification times, in minutes before the due date; [0] notifies at the due time. Without alarms a timed reminder does not notify. Needs a due date with a time. Create sets these alarms; update replaces all time-based alarms. An empty array removes them. An update also removes the time alarms in otherAlarms. Location alarms are not changed.',
   ),
   addAlarms: minutes(
     'Update only. Append these minutes-before-due alarms without removing existing alarms. Needs a due date with a time.',
-  ),
-  clearAlarms: flag(
-    'Update only. Remove all time-based alarms; location alarms are not changed.',
   ),
   locationTrigger: {
     type: 'object',
@@ -212,7 +217,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
       id: text(
         'Reminder ID. Returns this one reminder in full. Send no other field.',
       ),
-      filterList: text('Filter reminders by a specific list name.'),
+      list: text('Filter reminders by a specific list name.'),
       showCompleted: flag(
         'Include completed reminders in the results. Default false.',
       ),
@@ -231,18 +236,14 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
       endDate: text(
         'End of the due-date window, passed to the CLI as `--end`; the end day is exclusive. Only the date part is used — any time/zone component is truncated to the date prefix (day granularity). If only one of startDate/endDate is supplied, the other is filled in as a 14-day window.',
       ),
-      filterPriority: {
+      priority: {
         type: 'string',
-        enum: ['high', 'medium', 'low', 'none'],
+        enum: PRIORITY_NAMES,
         description: 'Filter reminders by priority level.',
       },
-      filterRecurring: flag(
-        'Filter to only show recurring reminders when true.',
-      ),
-      filterLocationBased: flag(
-        'Filter to only show location-based reminders when true.',
-      ),
-      filterTags: strings(
+      isRecurring: onlyTrue('Only recurring reminders.'),
+      hasLocationTrigger: onlyTrue('Only location-based reminders.'),
+      tags: strings(
         'Filter reminders by tags (must have ALL specified tags). Example: ["work", "urgent"]',
       ),
       ...PAGING_FIELDS,
@@ -289,7 +290,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
         title: text(
           'The title of the subtask (REQUIRED for create, optional for update).',
         ),
-        completed: flag('Update only. The completion status of the subtask.'),
+        isCompleted: flag('Update only. The completion status of the subtask.'),
         order: strings(
           'Array of subtask IDs in desired order (REQUIRED for reorder). Must include all subtask IDs.',
         ),
@@ -300,7 +301,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
   },
   reminders_delete: {
     description:
-      'Permanently delete one reminder by id. To mark it as done use reminders_write with completed. To remove a checklist item use reminders_subtasks_write.',
+      'Permanently delete one reminder by id. To mark it as done use reminders_write with isCompleted. To remove a checklist item use reminders_subtasks_write.',
     inputSchema: input(
       { id: text('The unique identifier of the reminder.') },
       'id',
@@ -324,7 +325,7 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
       endDate: text(
         'End of the range. The CLI uses date-only bounds: a date-only or non-midnight end includes its named day, while a midnight end is an exclusive boundary. If omitted and startDate is omitted, defaults to today + 14 days; if only startDate is provided, endDate defaults to startDate + 14 days.',
       ),
-      filterCalendar: text('Filter events by a specific calendar name.'),
+      calendar: text('Filter events by a specific calendar name.'),
       search: text(
         'A search term to filter events by title, notes, or location (applied in TS after fetch).',
       ),
@@ -362,9 +363,9 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
         endDate: text(
           "End date and time (REQUIRED for create). RECOMMENDED format: 'YYYY-MM-DD HH:mm:ss' (local time). Use 'YYYY-MM-DD' (no time) for all-day events. Also supports 'YYYY-MM-DDTHH:mm:ss' or ISO 8601 with timezone.",
         ),
-        note: text('Additional notes for the event.'),
+        notes: text('Additional notes for the event.'),
         location: text('Location text for the event.'),
-        timezone: text(
+        timeZone: text(
           "IANA timezone identifier for a timed event (e.g., 'America/New_York', 'Asia/Shanghai'). Timed events' start and end times are interpreted in this timezone. All-day events ignore this option.",
         ),
         url: {
@@ -373,18 +374,17 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
             'Event URL. Supply null on update to remove the URL. Unsafe schemes and blocked network addresses are rejected.',
         },
         alarms: minutes(
-          'Minutes before the event start. Create sets these alarms; update replaces all alarms. Use an empty array or clearAlarms=true to remove all alarms.',
+          'Minutes before the event start. Create sets these alarms; update replaces all alarms. An empty array removes all alarms.',
         ),
         addAlarms: minutes(
           'Update only. Append these minutes-before-start alarms without removing existing alarms.',
         ),
-        clearAlarms: flag('Update only. Remove all alarms from the event.'),
         availability: {
           type: 'string',
           enum: ['busy', 'free', 'tentative', 'unavailable'],
           description: 'The selected calendar must support the value.',
         },
-        targetCalendar: text(
+        calendar: text(
           'Create only. The name of the calendar. Events cannot be moved across calendars via update — delete and recreate instead.',
         ),
       },
@@ -429,6 +429,10 @@ const DEFINITIONS_BY_NAME: Record<ToolName, Omit<Tool, 'name'>> = {
 export const DEFINITIONS = Object.fromEntries(
   Object.entries(DEFINITIONS_BY_NAME).map(([name, definition]) => [
     name,
-    { name, ...definition },
+    {
+      name,
+      ...definition,
+      outputSchema: OUTPUT_SCHEMAS[name as ToolName],
+    },
   ]),
 ) as Record<ToolName, Tool>;

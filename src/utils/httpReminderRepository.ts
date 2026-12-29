@@ -202,7 +202,7 @@ export class HttpReminderRepository implements IReminderRepository {
     });
   }
 
-  private async save(plain: SyncReminder): Promise<ReminderJSON> {
+  private async save(plain: SyncReminder): Promise<Reminder> {
     let sealed: ReminderJSON;
     try {
       sealed = this.encryption.encryptReminder(plain);
@@ -223,10 +223,10 @@ export class HttpReminderRepository implements IReminderRepository {
       );
     }
     await this.client.push('reminders', [sealed]);
-    return plain;
+    return ReminderRepository.mapReminder(plain);
   }
 
-  async createReminder(data: CreateReminderData): Promise<ReminderJSON> {
+  async createReminder(data: CreateReminderData): Promise<Reminder> {
     checkFields(data, [...writable, 'title', 'list']);
     const dueDate = writeDate(data.dueDate) ?? null;
     const list =
@@ -257,7 +257,7 @@ export class HttpReminderRepository implements IReminderRepository {
     });
   }
 
-  async updateReminder(data: UpdateReminderData): Promise<ReminderJSON> {
+  async updateReminder(data: UpdateReminderData): Promise<Reminder> {
     checkFields(data, [
       ...writable,
       'id',

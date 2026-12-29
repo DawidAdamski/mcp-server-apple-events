@@ -50,26 +50,28 @@ const toAlarm = (minutes) => ({
 /** Network mode rejects reminder alarms, so this class stores them itself. */
 class FixtureReminders extends HttpReminderRepository {
   async createReminder({ alarms, ...data }) {
-    const record = await super.createReminder(data);
-    return alarms?.length ? this.#withAlarms(record, { alarms }) : record;
+    const reminder = await super.createReminder(data);
+    return alarms?.length ? this.#setAlarms(reminder.id, { alarms }) : reminder;
   }
 
-  async updateReminder({ alarms, addAlarms, clearAlarms, ...data }) {
-    const change = { alarms, addAlarms, clearAlarms };
-    const changesAlarms = Boolean(alarms || addAlarms || clearAlarms);
+  async updateReminder({ alarms, addAlarms, ...data }) {
+    const changesAlarms = Boolean(alarms || addAlarms);
     const changesRest = Object.entries(data).some(
       ([key, value]) => key !== 'id' && value !== undefined,
     );
-    const record =
+    const reminder =
       changesRest || !changesAlarms
         ? await super.updateReminder(data)
-        : await this.existing(data.id);
-    return changesAlarms ? this.#withAlarms(record, change) : record;
+        : undefined;
+    return changesAlarms
+      ? this.#setAlarms(data.id, { alarms, addAlarms })
+      : reminder;
   }
 
-  #withAlarms(record, { alarms, addAlarms, clearAlarms }) {
-    const next = clearAlarms || alarms ? [] : [...(record.alarms ?? [])];
-    for (const minutes of clearAlarms ? [] : (alarms ?? addAlarms ?? [])) {
+  async #setAlarms(id, { alarms, addAlarms }) {
+    const record = await this.existing(id);
+    const next = alarms ? [] : [...(record.alarms ?? [])];
+    for (const minutes of alarms ?? addAlarms) {
       const alarm = toAlarm(minutes);
       if (!next.some((a) => a.relativeOffset === alarm.relativeOffset))
         next.push(alarm);

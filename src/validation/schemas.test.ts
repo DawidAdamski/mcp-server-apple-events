@@ -905,10 +905,10 @@ describe('ValidationSchemas', () => {
         ).not.toThrow();
       });
 
-      it('allows CJK tags in filterTags for read action', () => {
+      it('allows CJK tags in tags for read action', () => {
         expect(() =>
           ReadRemindersSchema.parse({
-            filterTags: ['雷蒙三十'],
+            tags: ['雷蒙三十'],
           }),
         ).not.toThrow();
       });
@@ -974,9 +974,9 @@ describe('ValidationSchemas', () => {
           validInput: {
             title: 'Test reminder',
             dueDate: '2024-01-15',
-            note: 'Test note',
+            notes: 'Test note',
             url: 'https://example.com',
-            targetList: 'Work',
+            list: 'Work',
           },
           minimalInput: { title: 'Test reminder' },
           requiredFields: ['title'],
@@ -988,10 +988,10 @@ describe('ValidationSchemas', () => {
             id: '123',
             title: 'Updated title',
             dueDate: '2024-01-15',
-            note: 'Updated note',
+            notes: 'Updated note',
             url: 'https://example.com',
-            completed: false,
-            targetList: 'Work',
+            isCompleted: false,
+            list: 'Work',
           },
           minimalInput: { id: '123' },
           requiredFields: ['id'],
@@ -1066,7 +1066,6 @@ describe('ValidationSchemas', () => {
       it.each([
         { addAlarms: [15] },
         { addAlarms: [] },
-        { clearAlarms: true },
       ])('rejects update-only alarm fields on create: %j', (fields) => {
         expect(() =>
           validateInput(
@@ -1114,9 +1113,7 @@ describe('ValidationSchemas', () => {
         { addAlarms: [15] },
         { alarms: [], dueDate: '2027-01-15' },
         { addAlarms: [], dueDate: '2027-01-15' },
-        { clearAlarms: true, dueDate: '2027-01-15' },
         { alarms: [0], dueDate: '2027-01-15T10:00:00Z' },
-        { alarms: [0], clearAlarms: false },
       ])('accepts update alarm fields: %j', (fields) => {
         expect(
           UpdateReminderSchema.parse({ id: 'rem-1', ...fields }),
@@ -1125,28 +1122,26 @@ describe('ValidationSchemas', () => {
 
       it.each([
         { alarms: [0], addAlarms: [15] },
-        { alarms: [], clearAlarms: true },
-        { addAlarms: [15], clearAlarms: true },
       ])('rejects more than one alarm mode: %j', (fields) => {
         expect(() =>
           UpdateReminderSchema.parse({ id: 'rem-1', ...fields }),
-        ).toThrow(/Choose only one of alarms, addAlarms, or clearAlarms\./);
+        ).toThrow(/Choose only one of alarms or addAlarms\./);
       });
 
       it('CreateReminderSchema keeps the fields event reminders create accepts', () => {
         const parsed = CreateReminderSchema.parse({
           title: 'Aligned reminder',
           dueDate: '2024-01-15T10:00:00Z',
-          note: 'short note',
-          priority: 1,
-          targetList: 'Work',
+          notes: 'short note',
+          priority: 'high',
+          list: 'Work',
           tags: ['urgent'],
           subtasks: ['Step 1'],
         }) as Record<string, unknown>;
 
         expect(parsed.title).toBe('Aligned reminder');
         expect(parsed.dueDate).toBe('2024-01-15T10:00:00Z');
-        expect(parsed.priority).toBe(1);
+        expect(parsed.priority).toBe('high');
         expect(parsed.tags).toEqual(['urgent']);
         expect(parsed.subtasks).toEqual(['Step 1']);
       });
@@ -1166,25 +1161,25 @@ describe('ValidationSchemas', () => {
           recurrenceRules: [{ frequency: 'weekly', interval: 1 }],
           startDate: '2024-01-15T09:00:00Z',
           location: 'Office',
-          completed: true,
+          isCompleted: true,
         });
       });
 
       it('UpdateReminderSchema keeps start/due dates, priority, completed, tags', () => {
         const parsed = UpdateReminderSchema.parse({
           id: 'rem-1',
-          completed: true,
+          isCompleted: true,
           startDate: '2024-01-15T09:00:00Z',
           dueDate: '2024-01-15T10:00:00Z',
-          priority: 5,
+          priority: 'medium',
           addTags: ['done'],
           removeTags: ['todo'],
         }) as Record<string, unknown>;
 
-        expect(parsed.completed).toBe(true);
+        expect(parsed.isCompleted).toBe(true);
         expect(parsed.startDate).toBe('2024-01-15T09:00:00Z');
         expect(parsed.dueDate).toBe('2024-01-15T10:00:00Z');
-        expect(parsed.priority).toBe(5);
+        expect(parsed.priority).toBe('medium');
         expect(parsed.addTags).toEqual(['done']);
         expect(parsed.removeTags).toEqual(['todo']);
       });
@@ -1209,14 +1204,14 @@ describe('ValidationSchemas', () => {
           startDate: '2025-11-04T09:00:00+08:00',
           endDate: '2025-11-04T10:00:00+08:00',
           location: 'Office',
-          note: 'agenda',
-          targetCalendar: 'Work',
+          notes: 'agenda',
+          calendar: 'Work',
         }) as Record<string, unknown>;
 
         expect(parsed.title).toBe('Aligned event');
         expect(parsed.startDate).toBe('2025-11-04T09:00:00+08:00');
         expect(parsed.location).toBe('Office');
-        expect(parsed.targetCalendar).toBe('Work');
+        expect(parsed.calendar).toBe('Work');
       });
 
       it('CreateCalendarEventSchema keeps writable fields and rejects unsupported fields', () => {
@@ -1332,7 +1327,7 @@ describe('ValidationSchemas', () => {
     describe('ReadRemindersSchema', () => {
       it('should validate read reminders input with all optional fields', () => {
         const validInput = {
-          filterList: 'Work',
+          list: 'Work',
           showCompleted: true,
           search: 'meeting',
           dueWithin: 'today',

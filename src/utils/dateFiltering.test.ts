@@ -406,12 +406,14 @@ describe('DateFiltering', () => {
     it('keeps only reminders matching the priority filter', () => {
       const reminders = [
         jsonFixture({ id: 'high', priority: 1 }),
+        jsonFixture({ id: 'also high', priority: 2 }),
+        jsonFixture({ id: 'low', priority: 7 }),
         jsonFixture({ id: 'medium', priority: 5 }),
         jsonFixture({ id: 'none', priority: 0 }),
       ];
 
       const result = prefilterReminderJsons(reminders, { priority: 'high' });
-      expect(result.map((r) => r.id)).toEqual(['high']);
+      expect(result.map((r) => r.id)).toEqual(['high', 'also high']);
     });
 
     it('keeps only recurring reminders when recurring=true', () => {

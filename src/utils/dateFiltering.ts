@@ -12,6 +12,7 @@ import {
   getWeekStart,
 } from './dateUtils.js';
 import { toEventDateISO } from './eventDateTime.js';
+import { type PriorityName, toPriorityName } from './priority.js';
 import { parseReminderDueDate } from './reminderDateParser.js';
 import { hasAllTags } from './tagUtils.js';
 
@@ -107,21 +108,6 @@ function filterRemindersByDate(
 }
 
 /**
- * Priority filter values (string names that map to EventKit integers)
- */
-export type PriorityFilter = 'high' | 'medium' | 'low' | 'none';
-
-/**
- * Maps priority filter strings to EventKit integer values
- */
-const PRIORITY_FILTER_MAP: Record<PriorityFilter, number> = {
-  none: 0,
-  high: 1,
-  medium: 5,
-  low: 9,
-};
-
-/**
  * Filters for reminder search operations
  */
 export interface ReminderFilters {
@@ -129,7 +115,7 @@ export interface ReminderFilters {
   search?: string;
   dueWithin?: DateFilter;
   list?: string;
-  priority?: PriorityFilter;
+  priority?: PriorityName;
   recurring?: boolean;
   locationBased?: boolean;
   tags?: string[];
@@ -158,8 +144,9 @@ export function prefilterReminderJsons(
   let result = reminders;
 
   if (filters.priority) {
-    const target = PRIORITY_FILTER_MAP[filters.priority];
-    result = result.filter((reminder) => reminder.priority === target);
+    result = result.filter(
+      (reminder) => toPriorityName(reminder.priority) === filters.priority,
+    );
   }
 
   if (filters.recurring) {
@@ -227,9 +214,8 @@ export function applyReminderFilters(
 
   // Filter by priority
   if (filters.priority) {
-    const priorityValue = PRIORITY_FILTER_MAP[filters.priority];
     filteredReminders = filteredReminders.filter(
-      (reminder) => reminder.priority === priorityValue,
+      (reminder) => toPriorityName(reminder.priority) === filters.priority,
     );
   }
 

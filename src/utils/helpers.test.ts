@@ -8,6 +8,7 @@ import {
   addOptionalArg,
   addOptionalNumberArg,
   bufferToString,
+  dropNulls,
   formatMultilineNotes,
   nullToUndefined,
 } from './helpers.js';
@@ -181,4 +182,15 @@ describe('helpers', () => {
       expect(formatMultilineNotes('single')).toBe('single');
     });
   });
+});
+
+it('dropNulls removes null and undefined at every level, and nothing else', () => {
+  expect(
+    dropNulls({
+      a: null,
+      b: undefined,
+      c: [null, { d: null, e: 0 }, ''],
+      f: { g: false },
+    }),
+  ).toEqual({ c: [{ e: 0 }, ''], f: { g: false } });
 });

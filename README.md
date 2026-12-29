@@ -164,7 +164,7 @@ Cancel just the September 21 occurrence of my weekly "Team standup".
 
 The server processes natural-language requests, interacts with Apple's native Reminders and Calendar apps, and returns structured results.
 
-> A timed reminder does not notify unless `alarms` is set: values are minutes before the due date, and `[0]` notifies at the due time. Alarms need a due date with a time. On update, `alarms` replaces the time-based alarms, `addAlarms` appends, and `clearAlarms` removes them. Set `targetList` on update to move a reminder; some systems and shared lists give the moved reminder a new ID, so use the returned one. Calendar recurrence rules remain read-only. Reminder repeat rules can be set with `recurrence` and removed with `clearRecurrence`. Read tools preserve these values in structured records when the underlying app provides them.
+> A timed reminder does not notify unless `alarms` is set: values are minutes before the due date, and `[0]` notifies at the due time. Alarms need a due date with a time. On update, `alarms` replaces the time-based alarms, `addAlarms` appends, and an empty `alarms` array removes them. Set `list` on update to move a reminder; some systems and shared lists give the moved reminder a new ID, so use the returned one. Calendar recurrence rules remain read-only. Reminder repeat rules can be set with `recurrence` and removed with `clearRecurrence`. Read tools preserve these values in structured records when the underlying app provides them.
 
 Use `locationTrigger` on create or update with a `title`, `latitude` and `longitude`. Coordinates must be provided. The CLI does not send addresses to a geocoding service. Optional `radius` is measured in meters (default 100), and `proximity` defaults to `enter` or can be set to `leave`. Use `clearLocationTrigger: true` on update to remove location alarms. This leaves time alarms unchanged.
 
@@ -218,7 +218,7 @@ still be asked before a deletion. There are no aliases for the old names.
 | `reminders_lists_read` | `reminders_lists` read |
 | `reminders_write` | `reminders_tasks` create, update |
 | `reminders_lists_write` | `reminders_lists` create, update |
-| `reminders_subtasks_write` | `reminders_subtasks` create, update, delete, reorder. For toggle, use update with `completed` |
+| `reminders_subtasks_write` | `reminders_subtasks` create, update, delete, reorder. For toggle, use update with `isCompleted` |
 | `reminders_delete` | `reminders_tasks` delete |
 | `reminders_lists_delete` | `reminders_lists` delete |
 | `calendar_read` | `calendar_events` read |
@@ -226,6 +226,22 @@ still be asked before a deletion. There are no aliases for the old names.
 | `calendar_write` | `calendar_events` create, update |
 | `calendar_delete` | `calendar_events` delete |
 | `calendar_invite` | `calendar_events` update with `attendees` |
+
+Some fields have new names, which are the same in input and output:
+
+| 2.x field | Replaces |
+| --- | --- |
+| `list` | `targetList`, `filterList` |
+| `calendar` | `targetCalendar`, `filterCalendar` |
+| `notes` | `note` |
+| `isCompleted` | `completed` |
+| `timeZone` | `timezone` |
+| `priority`: `none`, `high`, `medium`, `low` | `priority`: 0, 1, 5, 9; `filterPriority` |
+| `tags` on a read | `filterTags` |
+| `isRecurring: true` | `filterRecurring` |
+| `hasLocationTrigger: true` | `filterLocationBased` |
+| `alarms: []` | `clearAlarms` |
+| `alarms` in results, in minutes | `alarms` with `relativeOffset` in seconds |
 
 > **Warning:** Permission rules in your MCP client refer to tool names. Before
 > you upgrade, move every "deny" or "ask" rule to the new names. Old rules no
@@ -259,9 +275,9 @@ Example calls:
   "action": "create",
   "title": "Buy groceries",
   "dueDate": "2024-03-25 18:00:00",
-  "targetList": "Shopping",
-  "note": "Don't forget milk and eggs",
-  "priority": 1,
+  "list": "Shopping",
+  "notes": "Don't forget milk and eggs",
+  "priority": "high",
   "tags": ["shopping", "errands"],
   "subtasks": ["Milk", "Eggs", "Bread"]
 }
@@ -270,7 +286,7 @@ Example calls:
 `reminders_read`:
 
 ```json
-{ "filterList": "Work", "dueWithin": "today", "filterPriority": "high", "filterTags": ["urgent"] }
+{ "list": "Work", "dueWithin": "today", "priority": "high", "tags": ["urgent"] }
 ```
 
 `calendar_read`:
@@ -282,13 +298,13 @@ Example calls:
 `reminders_write`:
 
 ```json
-{ "action": "update", "id": "reminder-123", "completed": false, "addTags": ["followup"] }
+{ "action": "update", "id": "reminder-123", "isCompleted": false, "addTags": ["followup"] }
 ```
 
 `reminders_subtasks_write`:
 
 ```json
-{ "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "completed": true }
+{ "action": "update", "reminderId": "reminder-123", "subtaskId": "a1b2c3d4", "isCompleted": true }
 ```
 
 `reminders_lists_write`:
@@ -300,7 +316,7 @@ Example calls:
 `calendar_write`:
 
 ```json
-{ "action": "create", "title": "Team standup", "startDate": "2026-05-04 09:00:00", "endDate": "2026-05-04 09:30:00", "targetCalendar": "Work" }
+{ "action": "create", "title": "Team standup", "startDate": "2026-05-04 09:00:00", "endDate": "2026-05-04 09:30:00", "calendar": "Work" }
 ```
 
 `calendar_invite`:
@@ -346,7 +362,7 @@ These two parameters are the only writes that do not go through the `event` CLI,
 - `detail: "full"` returns every field. The default, `concise`, replaces long fields with flags such as `hasNotes`, `hasUrl` and `isRecurring`.
 - A read by `id` returns one full record and accepts no other field.
 
-Read tools return a `structuredContent` envelope whose `records` array contains the records of the page. Native values are preserved, including numeric reminder priorities (`0`, `1`, `5`, or `9`) rather than presentation labels. For example, a read by `id`:
+Read tools return a `structuredContent` envelope whose `records` array contains the records of the page. Fields have the same names and formats as the inputs, so a value that was read can be sent back. `notes` holds the text without tag and subtask markup, `priority` is `none`, `high`, `medium` or `low`, and `alarms` is in minutes before. Alarms that minutes cannot express are in `otherAlarms`. Every tool publishes an `outputSchema`. For example, a read by `id`:
 
 ```json
 {
@@ -363,7 +379,7 @@ Read tools return a `structuredContent` envelope whose `records` array contains 
       "notes": "Don't forget milk and eggs",
       "url": "https://example.com",
       "dueDate": "2024-03-25T18:00:00Z",
-      "priority": 1,
+      "priority": "high",
       "tags": ["shopping", "errands"],
       "subtasks": [
         { "id": "a1b2c3d4", "title": "Milk", "isCompleted": true },
