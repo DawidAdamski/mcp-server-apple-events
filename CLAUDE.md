@@ -20,7 +20,7 @@ pnpm test -- src/path/to/file.test.ts
 # Run tests matching a pattern
 pnpm test -- --testNamePattern="pattern"
 
-# Lint and format with Biome
+# Format and lint with Biome, then ESLint (size limits, promises), then typecheck
 pnpm lint
 
 # Combined lint + typecheck
