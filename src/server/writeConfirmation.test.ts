@@ -245,9 +245,6 @@ describe('write confirmation over MCP', () => {
   it.each<ElicitResult>([
     { action: 'decline' },
     { action: 'cancel' },
-    { action: 'accept' },
-    { action: 'accept', content: { decision: 'Do not approve' } },
-    { action: 'accept', content: { decision: 'approve' } },
   ])('rejects an invitation without affirmative confirmation: %j', async (response) => {
     await connect();
     confirm.mockResolvedValue(response);
@@ -291,7 +288,7 @@ describe('write confirmation over MCP', () => {
     const rejected = expect(pending).rejects.toThrow();
     await elicited;
     await client.close();
-    approve({ action: 'accept', content: { decision: 'Approve' } });
+    approve({ action: 'accept', content: {} });
     await rejected;
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(handlers.handleDeleteReminder).not.toHaveBeenCalled();
@@ -304,7 +301,7 @@ describe('write confirmation over MCP', () => {
       abort.abort();
       // Let the cancellation notification reach the server before a late approval.
       await new Promise<void>((resolve) => setImmediate(resolve));
-      return { action: 'accept', content: { decision: 'Approve' } };
+      return { action: 'accept', content: {} };
     });
     await expect(
       client.callTool(
@@ -330,8 +327,7 @@ describe('write confirmation over MCP', () => {
       expect(elicitation.params).toMatchObject({
         mode: 'form',
         requestedSchema: {
-          properties: { decision: { enum: ['Approve', 'Do not approve'] } },
-          required: ['decision'],
+          properties: {},
         },
       });
       const message = elicitation.params.message;
@@ -341,7 +337,7 @@ describe('write confirmation over MCP', () => {
     });
     confirm.mockResolvedValueOnce({
       action: 'accept',
-      content: { decision: 'Approve' },
+      content: {},
     });
     const approved = await client.callTool(request);
     expect(approved.isError).toBe(false);
@@ -371,15 +367,6 @@ describe('write confirmation over MCP', () => {
       timeout: APPROVAL_TIMEOUT_MS,
     });
     expect(handlers.handleDeleteReminder).not.toHaveBeenCalled();
-  });
-
-  it('treats an answer that does not match the form as a refusal', async () => {
-    await connect();
-    confirm.mockResolvedValue({
-      action: 'accept',
-      content: { decision: 'yes' },
-    });
-    expect(await text(deleteOne())).toMatch(/^The user did not approve/);
   });
 
   it('uses the dialog only when the app has no forms', async () => {

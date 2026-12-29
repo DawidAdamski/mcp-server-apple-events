@@ -17,7 +17,6 @@ import { askWithDialog } from './nativeDialog.js';
 export const APPROVAL_TIMEOUT_MS = 170_000;
 /** Longer questions are refused, because a cut could hide private text. */
 export const MAX_FORM_LENGTH = 4000;
-const APPROVE = 'Approve';
 
 interface ToolRequest {
   requestId: RequestId;
@@ -52,23 +51,13 @@ async function askWithForm(
 ): Promise<Outcome> {
   if (text.length > MAX_FORM_LENGTH) return 'too-long';
   try {
-    const { action, content } = await server.elicitInput(
+    const { action } = await server.elicitInput(
       {
         mode: 'form',
         message: text,
-        requestedSchema: {
-          type: 'object',
-          properties: {
-            // A checkbox is easy to miss: people submit it unticked and
-            // believe that they approved. A choice has no silent default.
-            decision: {
-              type: 'string',
-              title: 'Your decision',
-              enum: [APPROVE, 'Do not approve'],
-            },
-          },
-          required: ['decision'],
-        },
+        // No fields: the client's own Accept and Decline are the answer, so a
+        // person decides in one step.
+        requestedSchema: { type: 'object', properties: {} },
       },
       {
         relatedRequestId: request.requestId,
@@ -76,13 +65,9 @@ async function askWithForm(
         timeout: APPROVAL_TIMEOUT_MS,
       },
     );
-    return action === 'accept' && content?.decision === APPROVE
-      ? 'approved'
-      : 'declined';
+    return action === 'accept' ? 'approved' : 'declined';
   } catch (error) {
     const code = error instanceof McpError ? error.code : undefined;
-    // The SDK reports an answer that does not match the form this way.
-    if (code === ErrorCode.InvalidParams) return 'declined';
     if (code === ErrorCode.RequestTimeout) return 'timeout';
     return 'unavailable';
   }

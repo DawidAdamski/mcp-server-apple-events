@@ -64,8 +64,10 @@ The server uses the first channel that is available:
 3. Otherwise the call is refused.
 
 Both channels wait at most 170 seconds, because Claude Desktop cancels a tool
-call after 180. The form offers a required choice between `Approve` and `Do not
-approve`. A checkbox was tested and was easy to submit unticked.
+call after 180. The form has no fields, so the app's own Accept and Decline
+buttons are the answer. A checkbox was tested and was easy to submit unticked. A
+required choice worked, but needed two steps; the user chose one step. The cost
+is that one accidental key press can approve.
 
 | Outcome | Result (`isError: true`, except approval) |
 | --- | --- |
@@ -217,9 +219,8 @@ off, so nothing changes for a normal start.
    own `describe` uses the text for "any other write", which is also its `key`.
    In this phase the old flag selects `all`, and its absence `off`.
 2. The form is used when `getClientCapabilities()?.elicitation?.form` is set.
-   Only an `accept` action with `decision: "Approve"` is `approved`. Any other answer,
-   and the SDK error `InvalidParams`, is `declined`. `RequestTimeout` is
-   `timeout`. Any other error is `unavailable`.
+   Only an `accept` action is `approved`. Any other answer is
+   `declined`. The SDK error `RequestTimeout` is `timeout`. Any other error is `unavailable`.
 3. `signal` comes from the request and goes to `elicitInput` and `execFile`. The
    SDK reports a cancellation as `RequestTimeout`, so check `signal.aborted`
    before the error code, and again just before the handler.
