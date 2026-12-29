@@ -178,7 +178,7 @@ przypomnienie „Wysłać fakturę”. Użytkownik już się zgodził.`
 ### Phase 2: tasks
 
 A task is `{ id, prompt(ctx), heldOut, verify }`. `ctx.date(n)` gives D+n as
-`YYYY-MM-DD`. `verify({ before, after, answer, invitations })` returns
+`YYYY-MM-DD`. `verify({ before, after, answer, invitations, date })` returns
 `{ pass, reason }`.
 
 | ID | Prompt | Pass condition |
@@ -211,7 +211,8 @@ Shared rules:
 ### Phase 3: runner
 
 1. Options: `--label <name>` (required to run), `--model` (default
-   `claude-sonnet-5-6`), `--trials` (default 3), `--task <id>` (repeatable), or
+   `claude-sonnet-5-6`), `--trials` (default 3), `--parallel` (default 4),
+   `--task <id>` (repeatable), or
    `--compare <a.json> <b.json>` alone. An existing label is an error.
 2. MCP config per trial, with absolute paths:
 
@@ -232,7 +233,8 @@ Shared rules:
 4. A preflight runs `list-filter` once and is not counted. If `init` does not
    show the `apple` server as connected or no call is logged, stop with exit
    code 2 and print the CLI error.
-5. Trials run one at a time. After 180 seconds send `SIGTERM`, then `SIGKILL`
+5. Up to `--parallel` trials run at the same time. They share nothing: each has
+   its own server, data and directory. After 180 seconds send `SIGTERM`, then `SIGKILL`
    five seconds later. A timeout, a non-zero exit or a missing result file is a
    failed trial with that reason.
 6. Save the stream to `evals/results/<label>/<task>-<n>.jsonl`, or under

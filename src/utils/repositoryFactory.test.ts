@@ -1,10 +1,20 @@
 import { calendarRepository } from './calendarRepository.js';
 import { reminderRepository } from './reminderRepository.js';
-import { getRepositories } from './repositoryFactory.js';
+import { __setRepositories, getRepositories } from './repositoryFactory.js';
 
 it('uses existing CLI repositories by default', () => {
   expect(getRepositories().calendar).toBe(calendarRepository);
   expect(getRepositories().reminder).toBe(reminderRepository);
+});
+it('returns injected repositories until they are removed', () => {
+  const injected = {
+    calendar: Object.create(calendarRepository),
+    reminder: Object.create(reminderRepository),
+  };
+  __setRepositories(injected);
+  expect(getRepositories()).toBe(injected);
+  __setRepositories(undefined);
+  expect(getRepositories().calendar).toBe(calendarRepository);
 });
 it('never falls back to the CLI on a network configuration error', () => {
   jest.isolateModules(() => {

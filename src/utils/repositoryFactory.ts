@@ -10,7 +10,7 @@ import { HttpReminderRepository } from './httpReminderRepository.js';
 import { readBackendConfig } from './networkConfig.js';
 import { reminderRepository } from './reminderRepository.js';
 
-interface Repositories {
+export interface Repositories {
   calendar: ICalendarRepository;
   reminder: IReminderRepository;
 }
@@ -35,4 +35,12 @@ export function getRepositories(): Repositories {
     };
   }
   return repositories;
+}
+
+/**
+ * Replaces the repositories, or restores normal selection with `undefined`.
+ * Only for the evaluation server in `evals/` and for tests.
+ */
+export function __setRepositories(repos: Repositories | undefined): void {
+  repositories = repos;
 }

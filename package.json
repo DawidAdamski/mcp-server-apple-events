@@ -49,6 +49,8 @@
     "postinstall": "node scripts/postinstall.mjs",
     "test": "NODE_NO_WARNINGS=1 jest",
     "test:ci": "NODE_NO_WARNINGS=1 jest --coverage",
+    "test:evals": "pnpm run build:ts && node --test evals/fixture.test.mjs evals/tasks.test.mjs evals/run.test.mjs",
+    "eval": "pnpm run build:ts && node evals/run.mjs",
     "lint": "pnpm exec biome check --write --unsafe && pnpm exec tsc --noEmit --project tsconfig.json",
     "check": "pnpm run lint && pnpm run test:ci"
   },

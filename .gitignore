@@ -381,3 +381,6 @@ _.seed
 *.db-wal
 *.db-journal
 .git-agent/config.local.yml
+
+# Evaluation transcripts and reports
+evals/results/
