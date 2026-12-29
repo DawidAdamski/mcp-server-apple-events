@@ -110,6 +110,28 @@ async function askPerson({
   return answer.isError ? answer : undefined;
 }
 
+/** Finds the operation and validates its input, or throws ValidationError. */
+function prepareCall(entry: ToolEntry, name: string, args?: ToolArguments) {
+  // Bind approval to a snapshot so caller changes during confirmation cannot
+  // change the operation that the user reviewed.
+  const snapshot = structuredClone(args ?? {});
+  const { action, ...withoutAction } = snapshot;
+  // Without actions, an "action" field is an unknown field like any other.
+  const fields = 'actions' in entry ? withoutAction : snapshot;
+  const operation = selectOperation(entry, action);
+  if (!operation) {
+    throw new ValidationError(
+      MESSAGES.ERROR.UNKNOWN_ACTION(name, String(action)),
+    );
+  }
+  const values: object = validateInput(
+    operation.schema,
+    fields,
+    otherActionSchemas(entry, action),
+  );
+  return { operation, snapshot, action, fields, values };
+}
+
 // Without options every change is refused.
 export async function handleToolCall(
   name: string,
@@ -129,31 +151,15 @@ export async function handleToolCall(
     );
   }
 
-  // Bind approval to a snapshot so caller changes during confirmation cannot
-  // change the operation that the user reviewed.
-  const snapshot = structuredClone(args ?? {});
-  const { action, ...withoutAction } = snapshot;
-  // Without actions, an "action" field is an unknown field like any other.
-  const fields = 'actions' in entry ? withoutAction : snapshot;
-  const operation = selectOperation(entry, action);
-  if (!operation) {
-    return createErrorResponse(
-      MESSAGES.ERROR.UNKNOWN_ACTION(name, String(action)),
-    );
-  }
-
-  // Never ask the user to approve a call that cannot run.
-  let values: object;
+  let call: ReturnType<typeof prepareCall>;
   try {
-    values = validateInput(
-      operation.schema,
-      fields,
-      otherActionSchemas(entry, action),
-    );
+    // Never ask the user to approve a call that cannot run.
+    call = prepareCall(entry, name, args);
   } catch (error) {
     if (!(error instanceof ValidationError)) throw error;
     return createErrorResponse(error.message);
   }
+  const { operation, snapshot, action, fields, values } = call;
 
   const rule = approvalRule(policy, entry.effect);
   const run = async () =>

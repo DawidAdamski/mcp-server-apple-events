@@ -204,14 +204,76 @@ const readResponseBody = async (
   }
 };
 
+/** Throws for every status that is not a usable answer. */
+const assertUsableStatus = (method: string, response: Response): void => {
+  const { status } = response;
+  if (status < 400) return;
+  disposeResponseBody(response);
+  if (status === 401 || status === 403) {
+    throw new CalDavAuthError(
+      `CalDAV authentication failed (HTTP ${status}). ` +
+        `Check the app-specific password, not the server capability. ${outcomeText(false)}`,
+    );
+  }
+  if (status === 412) {
+    throw new CalDavConflictError(
+      `CalDAV resource changed since it was read (HTTP 412). ${outcomeText(false)} Re-read and retry.`,
+    );
+  }
+  throw new CalDavError(
+    `CalDAV ${method} failed with HTTP ${status}. ${outcomeOf(method)}`,
+  );
+};
+
+const declaresTooManyBytes = (response: Response): boolean =>
+  Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES;
+
+/**
+ * Follows redirects by hand, because each hop gets the credential and must
+ * pass the host check first.
+ */
+const fetchFollowingRedirects = async (
+  method: string,
+  url: URL,
+  credentials: CalDavCredentials,
+  options: RequestOptions,
+  signal: AbortSignal,
+): Promise<Response> => {
+  let target = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    if (signal.aborted) throw timeoutError(method);
+    const response = await fetch(target.toString(), {
+      method,
+      headers: buildHeaders(credentials, method, options),
+      body: options.body,
+      redirect: 'manual',
+      signal,
+    });
+    if (signal.aborted) {
+      disposeResponseBody(response);
+      throw timeoutError(method);
+    }
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+
+    disposeResponseBody(response);
+    const location = response.headers.get('location');
+    if (!location) break;
+    // Resolve relative Locations against the current target before checking,
+    // so a relative hop is validated rather than rejected as unparseable.
+    target = assertAllowedCalDavUrl(new URL(location, target).toString());
+  }
+  throw new CalDavError(`Too many CalDAV redirects (limit ${MAX_REDIRECTS}).`);
+};
+
 export const request = async (
   method: string,
   url: string,
   credentials: CalDavCredentials,
   options: RequestOptions = {},
 ): Promise<CalDavResponse> => {
-  let target = assertAllowedCalDavUrl(url);
+  const target = assertAllowedCalDavUrl(url);
   const controller = new AbortController();
+  const { signal } = controller;
   let timedOut = false;
   const timeout = setTimeout(() => {
     timedOut = true;
@@ -219,80 +281,27 @@ export const request = async (
   }, REQUEST_TIMEOUT_MS);
 
   try {
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-      if (controller.signal.aborted) throw timeoutError(method);
-      let response: Response;
-      try {
-        response = await fetch(target.toString(), {
-          method,
-          headers: buildHeaders(credentials, method, options),
-          body: options.body,
-          redirect: 'manual',
-          signal: controller.signal,
-        });
-      } catch (error) {
-        if (timedOut) throw timeoutError(method);
-        throw error;
-      }
-      if (timedOut) {
-        disposeResponseBody(response);
-        throw timeoutError(method);
-      }
-
-      if ([301, 302, 303, 307, 308].includes(response.status)) {
-        disposeResponseBody(response);
-        const location = response.headers.get('location');
-        if (!location) break;
-        // Resolve relative Locations against the current target before checking,
-        // so a relative hop is validated rather than rejected as unparseable.
-        target = assertAllowedCalDavUrl(new URL(location, target).toString());
-        continue;
-      }
-
-      if (response.status === 401 || response.status === 403) {
-        disposeResponseBody(response);
-        throw new CalDavAuthError(
-          `CalDAV authentication failed (HTTP ${response.status}). ` +
-            `Check the app-specific password, not the server capability. ${outcomeText(false)}`,
-        );
-      }
-      if (response.status === 412) {
-        disposeResponseBody(response);
-        throw new CalDavConflictError(
-          `CalDAV resource changed since it was read (HTTP 412). ${outcomeText(false)} Re-read and retry.`,
-        );
-      }
-      if (response.status >= 400) {
-        disposeResponseBody(response);
-        throw new CalDavError(
-          `CalDAV ${method} failed with HTTP ${response.status}. ${outcomeOf(method)}`,
-        );
-      }
-
-      const contentLength = response.headers.get('content-length');
-      const declaredLength =
-        contentLength === null ? Number.NaN : Number(contentLength);
-      if (
-        Number.isFinite(declaredLength) &&
-        declaredLength > MAX_RESPONSE_BYTES
-      ) {
-        disposeResponseBody(response);
-        controller.abort();
-        throw responseLimitError(method);
-      }
-
-      const body = await readResponseBody(
-        method,
-        response,
-        controller.signal,
-        () => timedOut,
-        () => controller.abort(),
-      );
-      return { status: response.status, headers: response.headers, body };
-    }
-    throw new CalDavError(
-      `Too many CalDAV redirects (limit ${MAX_REDIRECTS}).`,
+    const response = await fetchFollowingRedirects(
+      method,
+      target,
+      credentials,
+      options,
+      signal,
     );
+    assertUsableStatus(method, response);
+    if (declaresTooManyBytes(response)) {
+      disposeResponseBody(response);
+      controller.abort();
+      throw responseLimitError(method);
+    }
+    const body = await readResponseBody(
+      method,
+      response,
+      signal,
+      () => timedOut,
+      () => controller.abort(),
+    );
+    return { status: response.status, headers: response.headers, body };
   } catch (error) {
     if (error instanceof CalDavError) throw error;
     if (timedOut) throw timeoutError(method);
