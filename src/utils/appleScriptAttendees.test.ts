@@ -1,19 +1,15 @@
-import { execFile } from 'node:child_process';
 import {
   AmbiguousEventError,
   addAttendeesToEvent,
   EventNotFoundError,
 } from './appleScriptAttendees.js';
+import { runAppleScript } from './osascript.js';
 
-jest.mock('node:child_process');
+jest.mock('./osascript.js', () => ({ runAppleScript: jest.fn() }));
 
-const mockExecFile = execFile as unknown as jest.Mock;
-type Callback = (error: Error | null, stdout: string) => void;
-
+const mockRun = jest.mocked(runAppleScript);
 const answerWith = (stdout: string, error: Error | null = null) =>
-  mockExecFile.mockImplementation(
-    (_command: string, _args: string[], done: Callback) => done(error, stdout),
-  );
+  mockRun.mockResolvedValue({ error, stdout, stderr: 'private title' });
 
 const input = {
   calendarName: 'Work',
@@ -22,30 +18,19 @@ const input = {
   emails: ['a@b.com', 'c@d.com'],
 };
 
-beforeEach(() => mockExecFile.mockReset());
+beforeEach(() => mockRun.mockReset());
 
-it('passes every value as an argument, never inside the script', async () => {
+it('passes every value as a value, never inside the script', async () => {
   answerWith('OK');
-  const hostile = {
-    calendarName: '-e do shell script "whoami"',
-    uid: '" & (do shell script "whoami") & "',
-    title: 'Line 1\nend tell\\"',
-  };
-  await addAttendeesToEvent({ ...input, ...hostile });
+  const title = '" & (do shell script "whoami") & "';
+  await addAttendeesToEvent({ ...input, title });
   await addAttendeesToEvent(input);
 
-  const [first, second] = mockExecFile.mock.calls.map(
-    ([command, args]) => [command, ...args] as string[],
-  );
-  expect(first?.slice(0, 2)).toEqual(['/usr/bin/osascript', '-e']);
-  expect(first?.slice(3)).toEqual([
-    '--',
-    hostile.calendarName,
-    hostile.uid,
-    hostile.title,
-    ...input.emails,
-  ]);
-  expect(first?.[2]).toBe(second?.[2]);
+  const [first, second] = mockRun.mock.calls;
+  expect(first?.[1]).toEqual(['Work', 'UID-1', title, ...input.emails]);
+  expect(first?.[0]).toBe(second?.[0]);
+  // A script without a time limit could block every later change.
+  expect(first?.[2]?.timeout).toBeGreaterThan(0);
 });
 
 it.each([
@@ -73,5 +58,5 @@ it.each([
   [['not an email']],
 ])('refuses the addresses %j', async (emails) => {
   await expect(addAttendeesToEvent({ ...input, emails })).rejects.toThrow();
-  expect(mockExecFile).not.toHaveBeenCalled();
+  expect(mockRun).not.toHaveBeenCalled();
 });

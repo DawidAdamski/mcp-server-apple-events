@@ -378,7 +378,9 @@ class CalendarRepository implements ICalendarRepository {
   async addAttendees(id: string, emails: string[]): Promise<CalendarEvent> {
     const event = await this.findEventById(id);
     const uid = icalUidFor(event);
-    if (!uid) {
+    // An edited occurrence is `<UID>/RID=<number>`. Calendar could take it for
+    // the whole series.
+    if (!uid || uid.includes('/RID=')) {
       throw new CliUserError(
         `Calendar cannot find this event by its id. ${outcomeText(false)} The user can invite people in the Calendar app.`,
       );
@@ -427,6 +429,7 @@ class CalendarRepository implements ICalendarRepository {
       credentials,
       calendarName: event.calendar,
       uid,
+      title: event.title,
       occurrenceDate,
     });
     return { event, excepted };

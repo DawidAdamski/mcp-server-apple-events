@@ -70,8 +70,21 @@ function approvalRule(
 ): 'always' | 'if-attendees' | 'never' {
   if (effect === 'read' || policy === 'off') return 'never';
   if (policy === 'all' || effect === 'invite') return 'always';
-  if (effect === 'write') return 'if-attendees';
-  return policy === 'destructive' ? 'always' : 'never';
+  return effect === 'delete' && policy === 'destructive'
+    ? 'always'
+    : 'if-attendees';
+}
+
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs changes one after another. Otherwise a second call could change the item
+ * while a person reads the question about it, or just after they approve.
+ */
+function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+  const result = lastChange.then(change);
+  lastChange = result.catch(() => undefined);
+  return result;
 }
 
 interface Question extends Required<Pick<CallOptions, 'approve'>> {
@@ -166,20 +179,24 @@ export async function handleToolCall(
     signal?.aborted
       ? createErrorResponse('The call was canceled. Nothing was changed.')
       : operation.handle(snapshot);
-  // Only an operation that can reach attendees has its own question.
-  if (rule === 'never' || (rule === 'if-attendees' && !operation.describe)) {
-    return run();
-  }
-
-  const refusal = await askPerson({
-    name,
-    rule,
-    describe: async () =>
-      operation.describe?.(fields) ?? describeValues(name, action, values),
-    approve,
-    signal,
+  if (entry.effect === 'read') return run();
+  return oneAtATime(async () => {
+    if (
+      rule === 'never' ||
+      (rule === 'if-attendees' && !operation.reachesAttendees)
+    ) {
+      return run();
+    }
+    const refusal = await askPerson({
+      name,
+      rule,
+      describe: async () =>
+        operation.describe?.(fields) ?? describeValues(name, action, values),
+      approve,
+      signal,
+    });
+    return refusal ?? run();
   });
-  return refusal ?? run();
 }
 
 export { TOOLS };

@@ -30,11 +30,11 @@ export const VALIDATION = {
   MAX_LOCATION_LENGTH: 200,
   MAX_ATTENDEES: 50,
   /**
-   * Shape check for attendee addresses. Deliberately permissive on the local
-   * part — the job is rejecting anything that plainly is not an address before
-   * it reaches AppleScript interpolation, not full RFC 5322 validation.
+   * ASCII only, because other letters can look like a known address. Not full
+   * RFC 5322 validation.
    */
-  ATTENDEE_EMAIL_PATTERN: /^[^\s@"\\]+@[^\s@"\\]+\.[^\s@"\\]+$/,
+  ATTENDEE_EMAIL_PATTERN:
+    /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/,
 } as const;
 
 /**

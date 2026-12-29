@@ -8,9 +8,9 @@
  * it needs no password, and Calendar keeps the attendees that exist already.
  */
 
-import { execFile } from 'node:child_process';
 import { VALIDATION } from './constants.js';
 import { CliUserError, outcomeText } from './errorHandling.js';
+import { runAppleScript } from './osascript.js';
 
 /** Extends CliUserError, because the caller can act on each of these. */
 export class AppleScriptAttendeeError extends CliUserError {}
@@ -26,45 +26,34 @@ export interface AddAttendeesInput {
   emails: string[];
 }
 
-// Every value is an argument and never a part of the script. Two calendars can
-// share a name, so the script looks in all of them and accepts one match only.
-const SCRIPT = `on run argv
-  set calendarName to item 1 of argv
-  set eventUid to item 2 of argv
-  set eventTitle to item 3 of argv
-  set matches to {}
-  tell application "Calendar"
-    repeat with candidate in (every calendar whose name is calendarName)
-      try
-        set found to event id eventUid of candidate
-        if summary of found is eventTitle then set end of matches to found
-      on error number -1728
-        -- This calendar does not have the event.
-      end try
-    end repeat
-    if (count of matches) is 0 then return "NOTFOUND"
-    if (count of matches) is greater than 1 then return "AMBIGUOUS"
-    set target to item 1 of matches
-    repeat with i from 4 to count of argv
-      set address to item i of argv
-      tell target to make new attendee at end of attendees with properties {email:address, display name:address}
-    end repeat
-  end tell
-  return "OK"
-end run`;
+// Long enough for a first question about the Automation permission. Without a
+// limit, a script that hangs would block every later change.
+const TIMEOUT_MS = 120_000;
 
-const runScript = (values: string[]): Promise<string> =>
-  new Promise((resolve, reject) => {
-    execFile(
-      '/usr/bin/osascript',
-      // After "--" a value that starts with "-" is not an option.
-      ['-e', SCRIPT, '--', ...values],
-      (error, stdout) => {
-        if (error) reject(error);
-        else resolve(String(stdout ?? '').trim());
-      },
-    );
-  });
+// Two calendars can share a name, so the script looks in all of them and
+// accepts one match only.
+const SCRIPT = `set calendarName to item 1 of argv
+set eventUid to item 2 of argv
+set eventTitle to item 3 of argv
+set matches to {}
+tell application "Calendar"
+  repeat with candidate in (every calendar whose name is calendarName)
+    try
+      set found to event id eventUid of candidate
+      if summary of found is eventTitle then set end of matches to found
+    on error number -1728
+      -- This calendar does not have the event.
+    end try
+  end repeat
+  if (count of matches) is 0 then return "NOTFOUND"
+  if (count of matches) is greater than 1 then return "AMBIGUOUS"
+  set target to item 1 of matches
+  repeat with i from 4 to count of argv
+    set address to item i of argv
+    tell target to make new attendee at end of attendees with properties {email:address, display name:address}
+  end repeat
+end tell
+return "OK"`;
 
 const unconfirmed = () =>
   new AppleScriptAttendeeError(
@@ -92,11 +81,12 @@ export const addAttendeesToEvent = async ({
 
   // Errors carry neither process output nor stored names, because both can
   // hold text that a stranger wrote.
-  const answer = await runScript([calendarName, uid, title, ...emails]).catch(
-    () => {
-      throw unconfirmed();
-    },
+  const { error, stdout: answer } = await runAppleScript(
+    SCRIPT,
+    [calendarName, uid, title, ...emails],
+    { timeout: TIMEOUT_MS },
   );
+  if (error) throw unconfirmed();
   if (answer === 'NOTFOUND') {
     throw new EventNotFoundError(
       `Calendar found no matching event. ${outcomeText(false)} The user can invite people in the Calendar app.`,

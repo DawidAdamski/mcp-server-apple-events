@@ -98,6 +98,16 @@ describe('findCollectionHref', () => {
     );
   });
 
+  it.each([
+    ['A &amp; B', 'A & B'],
+    ['&#65;&#x42; &lt;1&gt;', 'AB <1>'],
+    ['<![CDATA[A &amp; B]]>', 'A &amp; B'],
+    ['A &amp;amp; B', 'A &amp; B'],
+  ])('reads the calendar name %s', async (name, text) => {
+    wire([{ href: '/123/calendars/aaa/', name }]);
+    await expect(findCollectionHref(CREDS, text)).resolves.toContain('/aaa/');
+  });
+
   it('leaves the calendar name out of the error', async () => {
     wire([{ href: '/123/calendars/aaa/', name: 'Medical' }]);
     await expect(findCollectionHref(CREDS, 'Nope')).rejects.not.toThrow(/Nope/);
@@ -149,6 +159,7 @@ describe('exceptOccurrenceViaCalDav', () => {
       credentials: CREDS,
       calendarName: 'Cal',
       uid: 'ABC',
+      title: 'Weekly',
       occurrenceDate: '2026-09-21T09:00:00',
     });
     expect(result.href).toContain('/123/calendars/bbb/ABC.ics');
@@ -160,6 +171,7 @@ describe('exceptOccurrenceViaCalDav', () => {
       credentials: CREDS,
       calendarName: 'Cal',
       uid: 'ABC',
+      title: 'Weekly',
       occurrenceDate: '2026-09-21T09:00:00',
     });
     const put = mockRequest.mock.calls.find((c) => c[0] === 'PUT');
@@ -174,6 +186,7 @@ describe('exceptOccurrenceViaCalDav', () => {
       credentials: CREDS,
       calendarName: 'Cal',
       uid: 'ABC',
+      title: 'Weekly',
       occurrenceDate: '2026-09-21T09:00:00',
     });
     const put = mockRequest.mock.calls.find((c) => c[0] === 'PUT');
@@ -190,12 +203,29 @@ describe('exceptOccurrenceViaCalDav', () => {
         credentials: CREDS,
         calendarName: 'Cal',
         uid,
+        title: 'Weekly',
         occurrenceDate: '2026-09-21T09:00:00',
       }),
     ).rejects.toThrow(/another event than the approved one/);
     const get = mockRequest.mock.lastCall;
     expect(get?.[0]).toBe('GET');
     expect(new URL(get?.[1] ?? '').pathname).toBe(path);
+  });
+
+  it('writes nothing when the event has another title than the approved one', async () => {
+    wireAll();
+    await expect(
+      exceptOccurrenceViaCalDav({
+        credentials: CREDS,
+        calendarName: 'Cal',
+        uid: 'ABC',
+        title: 'Spam offer',
+        occurrenceDate: '2026-09-21T09:00:00',
+      }),
+    ).rejects.toThrow(/another event than the approved one/);
+    expect(mockRequest.mock.calls.some(([method]) => method === 'PUT')).toBe(
+      false,
+    );
   });
 
   it('does not PUT a resource rejected by calendar complexity limits', async () => {
@@ -214,6 +244,7 @@ describe('exceptOccurrenceViaCalDav', () => {
         credentials: CREDS,
         calendarName: 'Cal',
         uid: 'ABC',
+        title: 'Weekly',
         occurrenceDate: '2026-09-21T09:00:00',
       }),
     ).rejects.toThrow(/line length limit/i);

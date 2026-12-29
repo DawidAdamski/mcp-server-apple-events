@@ -40,6 +40,26 @@ function compareKeys(a: SortKey, b: SortKey): number {
   return a.id < b.id ? -1 : 1;
 }
 
+const MAX_CUT_TEXT = 200;
+const MAX_CUT_ITEMS = 20;
+
+/** Shortens every value except the id, which is needed to read the record. */
+const cutValues = (record: object): object =>
+  Object.fromEntries(
+    Object.entries(record).map(([name, value]) => {
+      if (name === 'id') return [name, value];
+      if (Array.isArray(value)) {
+        return [name, value.slice(0, MAX_CUT_ITEMS).map(cutText)];
+      }
+      return [name, cutText(value)];
+    }),
+  );
+
+const cutText = (value: unknown): unknown =>
+  typeof value === 'string' && value.length > MAX_CUT_TEXT
+    ? `${value.slice(0, MAX_CUT_TEXT)}… (cut)`
+    : value;
+
 export function selectPage<T>(
   records: readonly T[],
   options: {
@@ -68,6 +88,11 @@ export function selectPage<T>(
       if (selected.length > 0) break;
       rendered = { ...renderSmall(record), detailOmitted: true };
       size = Buffer.byteLength(JSON.stringify(rendered)) + 1;
+      // Other people can write a title or a tag of any length.
+      if (bytes + size > RESPONSE.MAX_PAGE_BYTES) {
+        rendered = cutValues(rendered);
+        size = Buffer.byteLength(JSON.stringify(rendered)) + 1;
+      }
     }
     selected.push(rendered);
     bytes += size;

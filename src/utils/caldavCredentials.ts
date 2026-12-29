@@ -17,8 +17,11 @@ export const KEYCHAIN_SERVICE = 'icloud-caldav-mcp';
 const fromKeychain = (appleId: string): Promise<string | undefined> =>
   new Promise((resolve) => {
     execFile(
-      'security',
+      '/usr/bin/security',
       ['find-generic-password', '-a', appleId, '-s', KEYCHAIN_SERVICE, '-w'],
+      // macOS can ask for the Keychain password. An open question must not
+      // block later changes forever.
+      { timeout: 60_000 },
       (error, stdout) => {
         resolve(error ? undefined : String(stdout).trim() || undefined);
       },

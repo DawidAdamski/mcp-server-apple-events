@@ -249,6 +249,64 @@ describe('handleToolCall', () => {
     );
   });
 
+  it.each<ConfirmPolicy>([
+    'invite',
+    'destructive',
+  ])('%s asks before the deletion of an event with attendees', async (policy) => {
+    calendar.checkDeleteEvent.mockResolvedValue({
+      ...event,
+      attendees: [other],
+    });
+    await handleToolCall('calendar_delete', { id: '1' }, ask(policy));
+    expect(approve).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'It has 1 other attendee, who can get a cancellation.',
+      ),
+    );
+  });
+
+  it('runs no other change while a question is open, but still reads', async () => {
+    let answer: (outcome: Outcome) => void = () => undefined;
+    approve.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const invitation = handleToolCall(
+      'calendar_invite',
+      { id: '1', attendees: ['a@example.com'] },
+      ask('destructive'),
+    );
+    const update = handleToolCall(
+      'calendar_write',
+      { action: 'update', id: '1', notes: 'private' },
+      ask('destructive'),
+    );
+    await handleToolCall('calendar_read', {}, ask('destructive'));
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(handlers.handleUpdateCalendarEvent).not.toHaveBeenCalled();
+
+    answer('approved');
+    await Promise.all([invitation, update]);
+    const [invited] = jest.mocked(handlers.handleInviteCalendarAttendees).mock
+      .invocationCallOrder;
+    const [updated] = jest.mocked(handlers.handleUpdateCalendarEvent).mock
+      .invocationCallOrder;
+    expect(invited).toBeLessThan(updated ?? 0);
+  });
+
+  it('runs the next change after one that failed', async () => {
+    jest
+      .mocked(handlers.handleDeleteReminder)
+      .mockRejectedValueOnce(new Error('broken'));
+    await expect(
+      handleToolCall('reminders_delete', { id: '1' }, ask('off')),
+    ).rejects.toThrow('broken');
+    expect(
+      await handleToolCall('reminders_delete', { id: '1' }, ask('off')),
+    ).toBe(success);
+  });
+
   it('shows the values of a change that has no question of its own', async () => {
     await handleToolCall(
       'reminders_lists_write',

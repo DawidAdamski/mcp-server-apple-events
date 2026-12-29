@@ -4,8 +4,8 @@
 
 | Policy | Asks before |
 | --- | --- |
-| `invite` | an invitation; a change to an event that has attendees |
-| `destructive` (default) | the above, and deletion of a reminder, list or event |
+| `invite` | an invitation; a change to an event that has attendees, or its deletion |
+| `destructive` (default) | the above, and every deletion of a reminder, list or event |
 | `all` | every change |
 | `off` | nothing. A prompt injection can then delete items and send invitations, unless your MCP client asks |
 
@@ -22,7 +22,9 @@ The policy is fixed at startup. Tool arguments, stored content and environment v
 
 **Use `all` if you share lists or calendars with people you do not fully trust.** With the other policies, new and edited items need no approval, and a new item in a shared list or calendar is visible to everyone who shares it. macOS does not tell the server which lists are shared, so it cannot ask only for those.
 
-The question names the item, shows what guests will receive, and says when a deletion can send a cancellation. The sign ↵ marks a line break in stored text. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms.
+The question names the item, shows what guests will receive, and says when a deletion can send a cancellation. The sign ↵ marks a line break in stored text, and � marks a character that would be invisible.
+
+While a question is open, other changes wait. An address with letters outside the English alphabet is refused, because it can imitate one that you know. Add such guests in the Calendar app. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms.
 
 | Client (tested December 2026) | Question | Longest tool call |
 | --- | --- | --- |

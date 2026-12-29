@@ -15,7 +15,12 @@ import {
   request,
 } from './caldavClient.js';
 import { outcomeText } from './errorHandling.js';
-import { exceptOccurrence, serialize, unfold } from './icalendar.js';
+import {
+  exceptOccurrence,
+  serialize,
+  seriesTitle,
+  unfold,
+} from './icalendar.js';
 
 const ROOT = 'https://caldav.icloud.com';
 
@@ -37,6 +42,29 @@ const tagValue = (xml: string, localName: string): string | undefined => {
   return match?.[1]?.trim();
 };
 
+const XML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** The text of an element. Without decoding, "A &amp; B" would not be "A & B". */
+const tagText = (xml: string, localName: string): string | undefined =>
+  tagValue(xml, localName)
+    ?.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, (_, text: string) =>
+      text.replace(/&/g, '&amp;'),
+    )
+    .replace(
+      /&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|apos));/gi,
+      (entity, hex, decimal, name) => {
+        if (name) return XML_ENTITIES[name.toLowerCase()] ?? entity;
+        const code = hex ? Number.parseInt(hex, 16) : Number(decimal);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+      },
+    );
+
 /**
  * The href nested inside a named element.
  *
@@ -47,7 +75,7 @@ const tagValue = (xml: string, localName: string): string | undefined => {
  */
 const hrefInside = (xml: string, localName: string): string | undefined => {
   const inner = tagValue(xml, localName);
-  return inner === undefined ? undefined : tagValue(inner, 'href');
+  return inner === undefined ? undefined : tagText(inner, 'href');
 };
 
 const propfind = async (
@@ -101,8 +129,8 @@ export const findCollectionHref = async (
   );
 
   const hrefs = responses(listBody)
-    .filter((block) => tagValue(block, 'displayname') === calendarName)
-    .map((block) => tagValue(block, 'href'))
+    .filter((block) => tagText(block, 'displayname') === calendarName)
+    .map((block) => tagText(block, 'href'))
     .filter((href) => href !== undefined);
   // The name is left out, because another person can choose it.
   if (hrefs.length > 1) {
@@ -143,6 +171,8 @@ export interface ExceptOccurrenceInput {
   calendarName: string;
   /** iCalendar UID, which for iCloud is also the resource filename. */
   uid: string;
+  /** The title that the person approved. */
+  title: string;
   /** ISO start of the occurrence to except. */
   occurrenceDate: string;
 }
@@ -162,7 +192,10 @@ export const exceptOccurrenceViaCalDav = async (
   const scheduleTag = current.headers.get('schedule-tag') ?? undefined;
 
   const lines = unfold(current.body);
-  if (!lines.includes(`UID:${input.uid}`)) {
+  if (
+    !lines.includes(`UID:${input.uid}`) ||
+    seriesTitle(lines)?.trim() !== input.title.trim()
+  ) {
     throw new CalDavError(
       `iCloud returned another event than the approved one. ${outcomeText(false)}`,
     );

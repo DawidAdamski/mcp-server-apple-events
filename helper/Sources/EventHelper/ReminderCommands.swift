@@ -96,13 +96,12 @@ enum ReminderCommands {
     for reminder: EKReminder, named name: String, in store: EKEventStore
   ) throws -> EKCalendar? {
     let lists = try store.reminderLists(named: name)
-    let currentID = reminder.calendar?.calendarIdentifier
-    if lists.contains(where: { $0.calendarIdentifier == currentID }) { return nil }
+    // Also when the reminder is in one of them: the call can mean the other.
     guard lists.count == 1 else {
       throw HelperError.invalidInput(
         "Several lists are named '\(name)'. Give the new list a unique name first.")
     }
-    return lists[0]
+    return lists[0].calendarIdentifier == reminder.calendar?.calendarIdentifier ? nil : lists[0]
   }
 
   /// The move is already done, so an error must say so.

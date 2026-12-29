@@ -48,6 +48,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deleting one occurrence checks that iCloud returned the approved event, and an identifier chosen by the organizer cannot point outside its calendar.
 - Notes with very long runs of spaces can no longer stop the server for minutes.
 - In questions, line breaks in stored text appear as ↵, so the text cannot look like a part of the question. An invitation shows the guests again at the end, and a deletion says when others can get a cancellation.
+- Questions show characters that would be invisible as �, count long runs of blanks, and replace more look-alike quotation marks. Before, an approved invitation could carry hidden private data.
+- Changes run one after another. No other change can alter an item while a question about it is open.
+- The question about a list shows some of its reminders, and an invitation shows the end, the repeat rule and the other guests. With `--confirm all`, changes to reminders, checklists and events show the title instead of an id.
+- `--confirm invite` also asks before an event with attendees is deleted.
+- Invitations are refused for addresses with letters outside the English alphabet, which can imitate a known address, and for an edited occurrence of a series.
+- Questions and invitations no longer appear in the process list of the Mac.
+- `NODE_ENV=test` no longer makes the server start a helper from the current folder, and `SWIFT_BINARY_HASH` is checked in every mode.
+- Deleting one occurrence also compares the title, and refuses an occurrence that was edited.
+- Lines in a checklist section that are not checklist items stay in the notes. Before, the next change deleted them.
+- One very long title or tag no longer fills a whole page of results.
+- A move to a list name that several lists share is refused, also when the reminder is already in one of them.
 - A release contains its dependencies in the tested versions. npm downloads nothing else.
 
 ### Added

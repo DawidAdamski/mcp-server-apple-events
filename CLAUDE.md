@@ -63,6 +63,7 @@ src/
 │       └── shared.ts     # Shared helpers (extractAndValidateArgs, createStructuredToolResult; static summary + untrusted record envelope)
 ├── utils/
 │   ├── eventCli.ts       # Runs the Swift helper bin/event, parses raw JSON
+│   ├── osascript.ts      # Runs AppleScript; values go through stdin
 │   ├── reminderRepository.ts  # Repository pattern for reminders
 │   ├── calendarRepository.ts  # Repository pattern for calendar events
 │   ├── binaryValidator.ts     # Secure binary path validation

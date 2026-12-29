@@ -479,6 +479,17 @@ describe('binaryValidator', () => {
       expect(config.requireAbsolutePath).toBe(true);
     });
 
+    it.each([
+      'test',
+      'development',
+      'production',
+    ])('checks the configured hash in %s mode', (mode) => {
+      process.env.NODE_ENV = mode;
+      process.env.SWIFT_BINARY_HASH = 'hash';
+      expect(getEnvironmentBinaryConfig().expectedHash).toBe('hash');
+      delete process.env.SWIFT_BINARY_HASH;
+    });
+
     it('should handle missing SWIFT_BINARY_HASH in production', () => {
       process.env.NODE_ENV = 'production';
       delete process.env.SWIFT_BINARY_HASH;

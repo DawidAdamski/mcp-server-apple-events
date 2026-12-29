@@ -117,13 +117,14 @@ These two parameters are the only writes that do not go through the `event` CLI,
 
 **`occurrenceDate` (`calendar_delete`)** — excepts one occurrence of a recurring series. Every occurrence shares one EventKit identifier, so `span: "this-event"` can only remove the first one. If the first one was already edited or deleted, the call is refused. With `occurrenceDate` the delete goes over CalDAV, which can address any occurrence.
 
+- An occurrence that was edited has its own id and is refused here. Read it with `calendar_read` and dates, and delete it by that id.
 - Requires iCloud credentials. Set `ICLOUD_APPLE_ID` and `ICLOUD_APP_PASSWORD`, or set `ICLOUD_APPLE_ID` and store the password in the Keychain:
 
   ```bash
   security add-generic-password -a "you@icloud.com" -s "icloud-caldav-mcp" -w
   ```
 
-  Use an [app-specific password](https://support.apple.com/en-us/102654), never your account password. Credentials are read from the environment first, then the Keychain, never from MCP client config, and are never logged.
+  Use an [app-specific password](https://support.apple.com/en-us/102654), never your account password. Credentials are read from the environment first, then the Keychain, never from MCP client config, and are never logged. Other programs that you run can also read this Keychain item without a question, because the `security` tool stores it. Revoke the app-specific password if you no longer need it.
 - Only iCloud-synced events qualify — an event with no external identifier has no CalDAV resource to locate.
 - CalDAV requests have a 30-second deadline across redirects and response reads, and a 2 MiB response limit. Calendar editing also limits resources to 20000 physical/content lines, 64 KiB per unfolded UTF-8 line, 16 nested components, 2000 events, and 1000 recurrence IDs. Oversized or overly complex resources fail with an actionable error before a calendar write; serialized output must fit the same size and line-count limits.
 

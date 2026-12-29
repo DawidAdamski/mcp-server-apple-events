@@ -56,10 +56,13 @@ describe('calendarRepository.addAttendees', () => {
     expect(mockApple.mock.calls[0]?.[0].uid).toBe('x:VICTIM');
   });
 
-  it('invites nobody when the id holds no UID', async () => {
-    mockCli.mockResolvedValue({ ...EVENT, id: 'local' } as never);
+  it.each([
+    'local',
+    'CAL:EVT/RID=798282000',
+  ])('invites nobody to %s, which Calendar cannot name', async (id) => {
+    mockCli.mockResolvedValue({ ...EVENT, id } as never);
     await expect(
-      calendarRepository.addAttendees('local', ['a@b.com']),
+      calendarRepository.addAttendees(id, ['a@b.com']),
     ).rejects.toThrow(/Nothing was changed/);
     expect(mockApple).not.toHaveBeenCalled();
   });

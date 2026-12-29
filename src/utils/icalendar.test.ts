@@ -7,7 +7,7 @@
  * X-APPLE-STRUCTURED-LOCATION, VTIMEZONE, TRANSP — is the whole point.
  */
 
-import { fold, propName, serialize, unfold } from './icalendar.js';
+import { fold, propName, serialize, seriesTitle, unfold } from './icalendar.js';
 
 // Verbatim from iCloud, folded exactly as the server returned it.
 const REAL_EVENT = [
@@ -170,4 +170,12 @@ describe('calendar resource limits', () => {
     const lines = Array.from({ length: 32 }, () => 'x'.repeat(65000));
     expect(() => serialize(lines)).toThrow(/size limit|line count limit/i);
   });
+});
+
+it.each([
+  ['SUMMARY:Lunch\\, then talk\\nRoom \\\\ 3', 'Lunch, then talk\nRoom \\ 3'],
+  ['SUMMARY;LANGUAGE=en;X="a:b":Plan: B', 'Plan: B'],
+])('reads the title of a series from %s', (line, title) => {
+  const lines = ['BEGIN:VEVENT', 'RRULE:FREQ=DAILY', line, 'END:VEVENT'];
+  expect(seriesTitle(lines)).toBe(title);
 });

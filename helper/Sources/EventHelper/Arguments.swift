@@ -6,12 +6,15 @@ struct Arguments {
   init(_ tokens: [String], allowed: [Option]) throws {
     var rest = tokens[...]
     while let token = rest.popFirst() {
-      let parts = token.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+      // By scalars: as characters, "=" and an accent after it would be one.
+      let parts = token.unicodeScalars.split(
+        separator: "=", maxSplits: 1, omittingEmptySubsequences: false
+      ).map { String($0) }
       guard let option = allowed.first(where: { $0.flag == parts[0] }) else {
-        // The name only: the rest of the token can be private text.
-        throw HelperError.usage("Unknown option '\(parts[0].prefix(40))'.")
+        // The name is left out, because it can hold private text.
+        throw HelperError.usage("Unknown option. Run the command with --help for the list.")
       }
-      let attached = parts.count == 2 ? String(parts[1]) : nil
+      let attached = parts.count == 2 ? parts[1] : nil
       try add(option, value: Self.value(of: option, attached: attached, rest: &rest))
     }
   }

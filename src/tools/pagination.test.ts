@@ -88,6 +88,28 @@ it('returns the small form of a record that fills a page alone', () => {
   ]);
 });
 
+it('cuts long values when the small form is still too large', () => {
+  const huge = {
+    id: 'a',
+    title: 'x'.repeat(50_000),
+    tags: Array(9_000).fill('t'),
+  };
+  const { records, page: info } = selectPage([huge], {
+    keyOf: ({ id }) => ({ time: 1, id }),
+    render: (record) => record,
+    renderSmall: (record) => record,
+  });
+  expect(records).toEqual([
+    {
+      id: 'a',
+      title: `${'x'.repeat(200)}… (cut)`,
+      tags: Array(20).fill('t'),
+      detailOmitted: true,
+    },
+  ]);
+  expect(info.returned).toBe(1);
+});
+
 it.each([
   ['nothing', () => undefined],
   [

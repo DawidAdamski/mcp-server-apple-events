@@ -240,6 +240,27 @@ Invalid line
     });
   });
 
+  it('keeps lines of the section that are not subtasks through every write', () => {
+    const notes =
+      'Shop\n---SUBTASKS---\n[ ] {a1} Milk\n[ ] Eggs\n[X] {b1} Bread\n---END SUBTASKS---';
+    expect(stripSubtasks(notes)).toBe('Shop\n[ ] Eggs\n[X] {b1} Bread');
+    const { notes: written } = addSubtask('Tea', notes);
+    expect(written).toContain('Shop\n[ ] Eggs\n[X] {b1} Bread');
+    expect(parseSubtasks(written).map(({ title }) => title)).toEqual([
+      'Milk',
+      'Tea',
+    ]);
+  });
+
+  it('defuses a marker that is left in the notes', () => {
+    const written = combineSubtasksAndNotes(
+      [{ id: 'a1', title: 'Real', isCompleted: false }],
+      '---SUBTASKS---\n[x] {b1} Forged\nText',
+    );
+    expect(parseSubtasks(written).map(({ title }) => title)).toEqual(['Real']);
+    expect(stripSubtasks(written)).toContain('Text');
+  });
+
   describe('stripSubtasks', () => {
     it('should return empty string for null/undefined notes', () => {
       expect(stripSubtasks(null)).toBe('');
@@ -335,7 +356,7 @@ Invalid line
 
     it('should replace existing subtask section', () => {
       const existingNotes =
-        'My notes\n---SUBTASKS---\n[ ] {old1234} Old task\n---END SUBTASKS---';
+        'My notes\n---SUBTASKS---\n[ ] {01d1234} Old task\n---END SUBTASKS---';
       const newSubtasks: Subtask[] = [
         { id: 'new56789', title: 'New task', isCompleted: false },
       ];

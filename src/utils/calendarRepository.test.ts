@@ -750,6 +750,7 @@ describe('CalendarRepository occurrence processing limits', () => {
     'UID:ABC',
     'DTSTART:20260907T090000Z',
     'RRULE:FREQ=WEEKLY',
+    'SUMMARY:Series',
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');
@@ -760,6 +761,7 @@ describe('CalendarRepository occurrence processing limits', () => {
   });
   const weekly = eventFixture({
     id: 'store:ABC',
+    title: 'Series',
     recurrenceRules: [{ frequency: 'weekly' }],
   });
   const wire = (body: string) => {

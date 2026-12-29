@@ -34,8 +34,16 @@ private func parse(_ tokens: String...) throws -> Arguments {
   }
 
   @Test func doesNotRepeatAPrivateValueInTheError() {
-    let error = #expect(throws: HelperError.self) { try parse("--secret=my diary") }
-    #expect(error?.localizedDescription.contains("diary") == false)
+    for token in ["--secret=my diary", "my diary"] {
+      let error = #expect(throws: HelperError.self) { try parse(token) }
+      #expect(error?.localizedDescription.contains("diary") == false)
+    }
+  }
+
+  /// As characters, "=" and the accent after it are one, so the option would
+  /// look unknown.
+  @Test func acceptsAValueThatStartsWithAnAccent() throws {
+    #expect(try parse("--title=\u{301}diary")[.title] == "\u{301}diary")
   }
 }
 

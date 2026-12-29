@@ -325,7 +325,7 @@ describe('write confirmation over MCP', () => {
         },
       });
       const message = elicitation.params.message;
-      expect(message).toContain('Run calendar_write with these values?');
+      expect(message).toMatch(/^Change ".*" on .*\? New values:/);
       expect(message).toContain(`notes: "${forgedText.replace(/\n/g, ' ↵ ')}"`);
       return confirm();
     });
