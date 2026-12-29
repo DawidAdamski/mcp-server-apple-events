@@ -20,7 +20,7 @@ For example, to approve every change:
 
 The policy is fixed at startup. Tool arguments, stored content and environment variables cannot change it. The old `--require-write-confirmation` flag stops the server with an error; use `--confirm all`.
 
-The question names the item and shows what other people will receive. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms. In network mode there is no dialog, so a client without forms cannot make these changes.
+The question names the item and shows what other people will receive. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms.
 
 | Client (tested December 2026) | Question | Longest tool call |
 | --- | --- | --- |

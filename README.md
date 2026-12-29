@@ -27,7 +27,14 @@ It works with every account that you use in Reminders and Calendar, such as iClo
 
 ## Install
 
-You need a Mac with macOS 14 or later and [Node.js](https://nodejs.org) 20 or later. Open the Terminal app and paste:
+You need:
+
+- a Mac with Apple silicon (M1 or later) and macOS 14 or later
+- [Node.js](https://nodejs.org) 20 or later
+
+It does not work on Linux, Windows or Macs with an Intel processor. Reminders and Calendar can only be reached through macOS.
+
+Open the Terminal app and paste:
 
 ```bash
 npm install -g https://github.com/DawidAdamski/mcp-server-apple-events/releases/download/v2.0.0-alpha.0/apple-events-mcp.tgz
@@ -74,4 +81,4 @@ It started from [mcp-server-apple-events](https://github.com/FradSer/mcp-server-
 - [Permissions and troubleshooting](docs/troubleshooting.md)
 - [Upgrading from version 1](docs/upgrading-to-2.md)
 
-For developers: [building and testing](docs/development.md), [tool reference](docs/tools.md), [network mode](docs/network-mode.md).
+For developers: [building and testing](docs/development.md), [tool reference](docs/tools.md).

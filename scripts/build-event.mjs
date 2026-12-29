@@ -1,4 +1,4 @@
-// Builds bin/event, the Swift helper in helper/, for both Mac processor types.
+// Builds bin/event, the Swift helper in helper/, for Macs with Apple silicon.
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
@@ -20,8 +20,8 @@ const entitlements = path.join(projectRoot, 'scripts', 'event.entitlements');
 // permission attached to the same program after a rebuild.
 const IDENTIFIER = 'io.github.dawidadamski.event';
 
-// Kept equal to `platforms` in helper/Package.swift.
-const TRIPLES = ['arm64-apple-macosx14.0', 'x86_64-apple-macosx14.0'];
+// The macOS version is kept equal to `platforms` in helper/Package.swift.
+const TRIPLE = 'arm64-apple-macosx14.0';
 
 /** Passes arguments as a list, so a path with spaces or `$` stays intact. */
 async function run(command, args) {
@@ -31,13 +31,11 @@ async function run(command, args) {
   return stdout.trim();
 }
 
-/** Builds one processor type and returns the path of the program. */
-async function buildSlice(triple) {
+/** Returns the path of the built program. */
+async function build() {
   const options = [
     ...['build', '-c', 'release', '--product', 'event'],
-    ...['--package-path', packagePath, '--triple', triple],
-    // Separate folders let both builds run at the same time.
-    ...['--scratch-path', path.join(packagePath, `.build-${triple}`)],
+    ...['--package-path', packagePath, '--triple', TRIPLE],
   ];
   const program = path.join(
     await run('swift', [...options, '--show-bin-path']),
@@ -95,9 +93,10 @@ async function main() {
   }
   console.log('Building bin/event...');
   await fs.mkdir(path.dirname(outputFile), { recursive: true });
-  const slices = await Promise.all(TRIPLES.map(buildSlice));
-  await run('xcrun', ['lipo', '-create', '-output', outputFile, ...slices]);
-  await fs.chmod(outputFile, 0o755);
+  // Replace the file instead of its content: macOS stops a program whose
+  // signed file changes while it runs.
+  await fs.rm(outputFile, { force: true });
+  await fs.copyFile(await build(), outputFile);
   await sign(await findSigningIdentity());
   console.log(`Built ${outputFile}`);
 }

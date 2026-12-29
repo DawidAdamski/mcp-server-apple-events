@@ -222,17 +222,28 @@ const couldNotStart = (error: unknown): CliInternalError =>
 
 const STRUCTURED_PREFIX = 'Error: ';
 
+/** Tells the model how to go on. The helper looks items up before any change. */
+const NOT_FOUND_HINTS: [string, string][] = [
+  ['Not found: Reminder ', 'Call reminders_read for current ids.'],
+  ['Not found: List ', 'Call reminders_lists_read for exact names.'],
+  ['Not found: Event ', 'Call calendar_read with dates for current ids.'],
+  ['Not found: Calendar ', 'Call calendar_calendars_read for exact names.'],
+];
+
 /** Only for text that `event` wrote for the user, after `Error: `. */
-function throwStructuredError(message: string): never {
+export function helperError(message: string): Error {
   const domain = detectPermissionDomain(message);
   if (domain) {
     const hint =
       domain === 'calendars' && /calendar access was denied/i.test(message)
         ? ' If there was no prompt, check the responsible process in macOS Console (AUTHREQ_ATTRIBUTION). A hardened Node runtime may lack the Calendars entitlement. Use a host and runtime that support Full Calendar Access.'
         : '';
-    throw new CliPermissionError(message + hint, domain);
+    return new CliPermissionError(message + hint, domain);
   }
-  throw new CliUserError(message);
+  const hint = NOT_FOUND_HINTS.find(([prefix]) => message.startsWith(prefix));
+  return new CliUserError(
+    hint ? `${message}. ${hint[1]} ${outcomeText(false)}` : message,
+  );
 }
 
 async function runEventCli(
@@ -275,7 +286,7 @@ async function runEventCli(
     .replace(/\r?\n/g, '\n')
     .trim();
   if (stderr.startsWith(STRUCTURED_PREFIX)) {
-    throwStructuredError(stderr.slice(STRUCTURED_PREFIX.length));
+    throw helperError(stderr.slice(STRUCTURED_PREFIX.length));
   }
   throw unusableAnswer(args, stderr || String(error));
 }

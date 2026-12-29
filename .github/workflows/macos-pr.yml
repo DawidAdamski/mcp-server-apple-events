@@ -65,7 +65,7 @@ jobs:
           pnpm exec tsc --noEmit --project tsconfig.json
           pnpm run build:ts
           pnpm run build:event
-          bash scripts/check-universal-event.sh
+          bash scripts/check-event.sh
 
       - name: Test the helper without opening Calendar or Reminders
         run: |

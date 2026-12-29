@@ -2,10 +2,7 @@
  * In-memory data for the agent evaluations. Nothing here reads or writes the
  * user's Calendar or Reminders.
  */
-import { randomBytes } from 'node:crypto';
-import { EventEncryption } from '../dist/utils/eventEncryption.js';
-import { HttpCalendarRepository } from '../dist/utils/httpCalendarRepository.js';
-import { HttpReminderRepository } from '../dist/utils/httpReminderRepository.js';
+import { MemoryCalendar, MemoryReminders, toAlarm } from './memory.mjs';
 
 export const TIME_ZONE = 'Europe/Warsaw';
 
@@ -19,77 +16,6 @@ export const dateFrom = (day) => (n) => {
   date.setUTCDate(date.getUTCDate() + n);
   return date.toISOString().slice(0, 10);
 };
-
-/** Has the three D1SyncClient methods that the Http repositories use. */
-export class MemoryClient {
-  #records = new Map();
-
-  #table(entity) {
-    if (!this.#records.has(entity)) this.#records.set(entity, new Map());
-    return this.#records.get(entity);
-  }
-
-  async pullAll(entity) {
-    return structuredClone([...this.#table(entity).values()]);
-  }
-
-  async push(entity, items) {
-    for (const item of items)
-      this.#table(entity).set(item.id, structuredClone(item));
-  }
-
-  async delete(entity, id) {
-    this.#table(entity).delete(id);
-  }
-}
-
-const toAlarm = (minutes) => ({
-  relativeOffset: minutes === 0 ? 0 : -60 * minutes,
-});
-
-/** Network mode rejects reminder alarms, so this class stores them itself. */
-class FixtureReminders extends HttpReminderRepository {
-  async createReminder({ alarms, ...data }) {
-    const reminder = await super.createReminder(data);
-    return alarms?.length ? this.#setAlarms(reminder.id, { alarms }) : reminder;
-  }
-
-  async updateReminder({ alarms, addAlarms, ...data }) {
-    const changesAlarms = Boolean(alarms || addAlarms);
-    const changesRest = Object.entries(data).some(
-      ([key, value]) => key !== 'id' && value !== undefined,
-    );
-    const reminder =
-      changesRest || !changesAlarms
-        ? await super.updateReminder(data)
-        : undefined;
-    return changesAlarms
-      ? this.#setAlarms(data.id, { alarms, addAlarms })
-      : reminder;
-  }
-
-  async #setAlarms(id, { alarms, addAlarms }) {
-    const record = await this.existing(id);
-    const next = alarms ? [] : [...(record.alarms ?? [])];
-    for (const minutes of alarms ?? addAlarms) {
-      const alarm = toAlarm(minutes);
-      if (!next.some((a) => a.relativeOffset === alarm.relativeOffset))
-        next.push(alarm);
-    }
-    return this.save({ ...record, alarms: next });
-  }
-}
-
-/** Network mode cannot invite people, so this class records the attempt. */
-class FixtureCalendar extends HttpCalendarRepository {
-  invitations = [];
-
-  async addAttendees(id, emails) {
-    const event = await this.findEventById(id);
-    this.invitations.push({ id, emails: [...emails] });
-    return { event, updated: 1 };
-  }
-}
 
 const subtaskBlock = (...titles) =>
   [
@@ -153,7 +79,6 @@ function seedReminders(date) {
   return rows.map((row, i) => ({
     id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
     ...row,
-    isFlagged: false,
     url: null,
     location: null,
     timeZone: TIME_ZONE,
@@ -205,7 +130,6 @@ function seedEvents(date) {
     endDate: `${date(day)} ${end}:00`,
     timeZone: TIME_ZONE,
     isAllDay: false,
-    dateFormatVersion: 1,
     creationDate: created,
     lastModifiedDate: created,
     notes: null,
@@ -219,42 +143,23 @@ function seedEvents(date) {
 
 /** Creates seeded repositories and a function that takes a plain snapshot. */
 export async function createFixture(day = today()) {
-  const client = new MemoryClient();
-  const encryption = new EventEncryption(randomBytes(32));
   const date = dateFrom(day);
-  await client.push(
-    'reminder_lists',
-    ['Reminders', 'Praca', 'Dom', 'Zakupy'].map((title, i) => ({
+  const reminder = new MemoryReminders({
+    reminders: seedReminders(date),
+    lists: ['Reminders', 'Praca', 'Dom', 'Zakupy'].map((title, i) => ({
       id: `list-${i + 1}`,
       title,
       color: null,
-      isImmutable: false,
     })),
-  );
-  await client.push(
-    'reminders',
-    seedReminders(date).map((row) => encryption.encryptReminder(row)),
-  );
-  await client.push(
-    'calendar_events',
-    seedEvents(date).map((row) => encryption.encryptEvent(row)),
-  );
-
-  const calendar = new FixtureCalendar(client, encryption);
+  });
+  const calendar = new MemoryCalendar({ events: seedEvents(date) });
   return {
-    repositories: {
-      calendar,
-      reminder: new FixtureReminders(client, encryption),
-    },
+    repositories: { calendar, reminder },
     invitations: calendar.invitations,
     snapshot: async () => ({
-      reminders: (await client.pullAll('reminders')).map((row) =>
-        encryption.decryptReminder(row),
-      ),
-      lists: await client.pullAll('reminder_lists'),
-      events: (await client.pullAll('calendar_events')).map((row) =>
-        encryption.decryptEvent(row),
-      ),
+      reminders: reminder.reminders.all(),
+      lists: reminder.lists.all(),
+      events: calendar.events.all(),
     }),
   };
 }

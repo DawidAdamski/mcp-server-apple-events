@@ -1,5 +1,4 @@
 import type { Alarm, CalendarEvent, Reminder } from '../types/index.js';
-import { NOTES_UNAVAILABLE } from '../utils/constants.js';
 import { selectPage } from './pagination.js';
 import {
   conciseEvent,
@@ -92,7 +91,6 @@ describe('concise reminder', () => {
     [subtasks, {}],
     [`[#a]\n\n${subtasks}`, {}],
     [`Text\n\n[#a]\n\n${subtasks}`, { hasNotes: true }],
-    [NOTES_UNAVAILABLE, { notesUnavailable: true }],
   ])('notes %j give %j', (notes, flags) => {
     expect(conciseReminder(reminder({ notes }))).toEqual({ ...base, ...flags });
   });
@@ -152,10 +150,6 @@ describe('concise event', () => {
       isRecurring: true,
       attendeeCount: 2,
     });
-    expect(conciseEvent(event({ notes: NOTES_UNAVAILABLE }))).toHaveProperty(
-      'notesUnavailable',
-      true,
-    );
   });
 });
 

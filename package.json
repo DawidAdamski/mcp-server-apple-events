@@ -2,7 +2,7 @@
   "name": "apple-events-mcp",
   "version": "2.0.0-alpha.0",
   "private": true,
-  "description": "MCP server that provides native integration with Apple Reminders and Calendar on macOS.",
+  "description": "MCP server that provides native integration with Apple Reminders and Calendar on Macs with Apple silicon.",
   "author": "Frad Lee <https://frad.me>",
   "license": "MIT",
   "homepage": "https://github.com/DawidAdamski/mcp-server-apple-events#readme",
@@ -39,6 +39,12 @@
   "engines": {
     "node": ">=20.0.0"
   },
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
   "scripts": {
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "build:ts": "tsc -p tsconfig.build.json",

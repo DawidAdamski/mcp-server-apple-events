@@ -267,24 +267,24 @@ describe('eventCli', () => {
       ]);
 
       await expect(promise).rejects.toThrow(
-        "Not found: Reminder with ID 'nonexistent-id-12345' not found",
+        "Not found: Reminder with ID 'nonexistent-id-12345' not found. Call reminders_read for current ids. Nothing was changed.",
       );
       await expect(promise).rejects.toMatchObject({ name: 'CliUserError' });
     });
 
-    it('throws CliUserError for ArgumentParser usage errors (exit 64)', async () => {
+    it('throws CliUserError for usage errors (exit 64)', async () => {
       const error = Object.assign(new Error('Command failed'), {
         code: 64,
       }) as ExecFileException;
       respondWith({
         stdout: '',
-        stderr: "Error: Missing expected argument '--title <title>'\n",
+        stderr: 'Error: --title is required.\n',
         error,
       });
 
       await expect(
         executeEventCliJson(['reminders', 'create', '--json']),
-      ).rejects.toThrow("Missing expected argument '--title <title>'");
+      ).rejects.toThrow('--title is required.');
     });
 
     it('keeps raw stderr out of the message when no "Error:" prefix is present', async () => {

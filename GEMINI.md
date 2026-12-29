@@ -47,7 +47,7 @@ The server exposes 5 main tools:
 The helper requests EventKit permissions via the native APIs (`requestFullAccessToReminders` / `requestFullAccessToEvents`). When access is denied / restricted / write-only it emits `Error: Permission denied: …` on stderr; `src/utils/eventCli.ts` maps that into a domain-typed `CliPermissionError` (`reminders` or `calendars`). `eventCli.ts` launches the validated `bin/event` directly and preserves macOS attribution to the calling application. Do not reintroduce responsibility-disclaim helpers: a public self-responsible CLI lets unrelated local processes reuse its prior EventKit grant. Each host must support EventKit permission requests, including the required usage descriptions; hosts that cannot request access fail without bypassing TCC.
 
 ## Critical Constraints
-*   **macOS Only**: Strictly requires macOS with the EventKit framework.
+*   **Apple silicon Macs only**: requires macOS 14 and EventKit. No Linux and no Intel.
 *   **Binary Security**: `binaryValidator.ts` restricts the executable path to `bin/event` under the resolved project root.
 *   **Date Formats**: Favors `YYYY-MM-DD HH:mm:ss` for local time and ISO 8601 for UTC.
 

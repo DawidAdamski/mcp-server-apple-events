@@ -3,44 +3,27 @@ import type {
   IReminderRepository,
 } from '../types/repository.js';
 import { calendarRepository } from './calendarRepository.js';
-import { D1SyncClient } from './d1SyncClient.js';
-import { EventEncryption } from './eventEncryption.js';
-import { HttpCalendarRepository } from './httpCalendarRepository.js';
-import { HttpReminderRepository } from './httpReminderRepository.js';
-import { readBackendConfig } from './networkConfig.js';
 import { reminderRepository } from './reminderRepository.js';
 
 export interface Repositories {
   calendar: ICalendarRepository;
   reminder: IReminderRepository;
 }
-let repositories: Repositories | undefined;
 
-// Select once inside the handler's error boundary. A bad network configuration
-// must never cause a write to the local calendar.
+const LOCAL: Repositories = {
+  calendar: calendarRepository,
+  reminder: reminderRepository,
+};
+let repositories = LOCAL;
+
 export function getRepositories(): Repositories {
-  if (repositories) return repositories;
-  const config = readBackendConfig(process.env);
-  if (config.mode === 'cli') {
-    repositories = {
-      calendar: calendarRepository,
-      reminder: reminderRepository,
-    };
-  } else {
-    const client = new D1SyncClient(config);
-    const codec = new EventEncryption(config.encryptionKey);
-    repositories = {
-      calendar: new HttpCalendarRepository(client, codec),
-      reminder: new HttpReminderRepository(client, codec),
-    };
-  }
   return repositories;
 }
 
 /**
- * Replaces the repositories, or restores normal selection with `undefined`.
+ * Replaces the repositories, or restores the local ones with `undefined`.
  * Only for the evaluation server in `evals/` and for tests.
  */
 export function __setRepositories(repos: Repositories | undefined): void {
-  repositories = repos;
+  repositories = repos ?? LOCAL;
 }

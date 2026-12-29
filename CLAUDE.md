@@ -34,7 +34,7 @@ pnpm check
 
 This is an MCP (Model Context Protocol) server providing native macOS integration with Apple Reminders and Calendar via EventKit. It is an independent fork of FradSer/mcp-server-apple-events (MIT) and is not published to npm.
 
-Two backends exist. `src/utils/repositoryFactory.ts` selects one per process from `EVENT_BACKEND_MODE`: `cli` (default, local EventKit) or `network` (opt-in encrypted AppleSyncKit snapshot, see `docs/network-mode.md`). In `cli` mode, attendees go through AppleScript and single-occurrence exceptions through CalDAV.
+Reminders and events go through the Swift helper. Attendees go through AppleScript and single-occurrence exceptions through CalDAV.
 
 ### Layer Structure
 
@@ -79,8 +79,8 @@ src/
 The Swift helper lives in `helper/`, a Swift package without third-party
 dependencies: `Command.swift` holds the entry point, `*Commands.swift` the
 commands, `ReminderEdit.swift` and `EventEdit.swift` the changes, and
-`Records.swift` the JSON output. `scripts/build-event.mjs` builds it for arm64
-and x86_64, links `scripts/event-Info.plist` into the `__TEXT,__info_plist`
+`Records.swift` the JSON output. `scripts/build-event.mjs` builds it for
+arm64, links `scripts/event-Info.plist` into the `__TEXT,__info_plist`
 section, writes `bin/event`, and signs it with the hardened runtime and
 `scripts/event.entitlements`, which EventKit access needs.
 
@@ -152,7 +152,7 @@ Code that throws after a failed step states the outcome with `outcomeText(mayHav
 - Tests use Jest with `@swc/jest`; type checking runs separately via `tsc --noEmit`
 - Mock the CLI executor in `src/utils/__mocks__/eventCli.ts` (`jest.mock('./eventCli.js')`)
 - Coverage thresholds live in `jest.config.mjs` (currently 93/78/97/94 statements/branches/functions/lines)
-- `src/__tests__/build-event.test.ts` pins the build script, Info.plist and entitlements; `scripts/check-universal-event.sh` checks the built program
+- `src/__tests__/build-event.test.ts` pins the build script, Info.plist and entitlements; `scripts/check-event.sh` checks the built program
 - `pnpm test:helper` runs the Swift tests (Swift Testing)
 - `src/utils/projectUtils.ts` is excluded from coverage (import.meta.url incompatible with Jest)
 
@@ -175,7 +175,7 @@ When modifying notes programmatically, preserve existing tags and subtasks unles
 
 ## Critical Constraints
 
-- **macOS only**: Requires EventKit framework
+- **Apple silicon Macs only**: requires macOS 14 and EventKit. No Linux and no Intel; `os` and `cpu` in `package.json` stop the installation
 - **Permission handling**: Swift layer manages `EKEventStore.authorizationStatus()`
 - **Binary security**: Path validation in `binaryValidator.ts` restricts allowed binary locations
 - **Date formats**: Prefer `YYYY-MM-DD HH:mm:ss` for local time, ISO 8601 with timezone for UTC

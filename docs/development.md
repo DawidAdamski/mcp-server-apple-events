@@ -4,7 +4,7 @@ The server is written in TypeScript and runs on Node.js. It starts a small Swift
 
 ## Build from source
 
-You need macOS 14 or later, Node.js 20 or later, pnpm, and the Xcode Command Line Tools with Swift 6.3 or later.
+You need a Mac with Apple silicon, macOS 14 or later, Node.js 20 or later, pnpm, and the Xcode Command Line Tools with Swift 6.3 or later.
 
 ```bash
 git clone https://github.com/DawidAdamski/mcp-server-apple-events.git

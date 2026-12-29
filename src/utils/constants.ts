@@ -50,9 +50,6 @@ export const RESPONSE = {
 /** `<milliseconds or none>:<record ID>` */
 export const CURSOR_PATTERN = /^(none|-?\d+):(.+)$/s;
 
-/** Stands in for notes that network mode cannot decrypt. */
-export const NOTES_UNAVAILABLE = '[Encrypted data unavailable]';
-
 /**
  * Names of the MCP tools
  */

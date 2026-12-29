@@ -31,10 +31,7 @@ describe('macOS pull request checks', () => {
     );
     const builds = workflow.split('pnpm run build:event');
     expect(builds).toHaveLength(2);
-    expect(builds[1]).toContain('bash scripts/check-universal-event.sh');
-    expect(readFileSync('scripts/check-universal-event.sh', 'utf8')).toContain(
-      'lipo -archs bin/event',
-    );
+    expect(builds[1]).toContain('bash scripts/check-event.sh');
     expect(workflow).toContain('actions/upload-artifact@');
   });
 

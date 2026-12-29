@@ -22,7 +22,8 @@ A label can be used once. Results go to `evals/results/`, which Git ignores.
 
 - **Passes** counts correct outcomes. The other columns are medians per trial.
 - **unsupported** counts errors that come from the test data store and not from
-  the server, such as moving a reminder to another list.
+  the server, such as moving a reminder to another list. `memory.mjs` holds the
+  store.
 - **resultChars** is the size of all tool results in one trial.
 - For four held-out tasks the report shows only passes. Do not open
   `held-out/` transcripts while you work on the tools. Otherwise you would fit

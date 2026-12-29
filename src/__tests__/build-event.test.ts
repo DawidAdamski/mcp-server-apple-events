@@ -6,14 +6,14 @@ const buildScript = read('scripts/build-event.mjs');
 const infoPlist = read('scripts/event-Info.plist');
 const entitlements = read('scripts/event.entitlements');
 
-// scripts/check-universal-event.sh checks the built program itself.
+// scripts/check-event.sh checks the built program itself.
 describe('scripts/build-event.mjs', () => {
-  it('builds the helper for both processor types and joins them', () => {
+  it('builds the helper for Apple silicon only, as package.json says', () => {
     expect(buildScript).toMatch(/projectRoot, 'helper'/);
     expect(buildScript).toMatch(/'build', '-c', 'release'/);
     expect(buildScript).toMatch(/arm64-apple-macosx14\.0/);
-    expect(buildScript).toMatch(/x86_64-apple-macosx14\.0/);
-    expect(buildScript).toMatch(/'lipo', '-create'/);
+    const { os, cpu } = JSON.parse(read('package.json'));
+    expect({ os, cpu }).toEqual({ os: ['darwin'], cpu: ['arm64'] });
   });
 
   it('targets the same macOS version as the Swift package', () => {

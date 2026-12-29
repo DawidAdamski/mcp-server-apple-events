@@ -93,7 +93,7 @@ describe('published npm tarball', () => {
   });
 
   describe('postinstall chain', () => {
-    // The npm-installed path ships a pre-built, universal, code-signed
+    // The npm-installed path ships a pre-built, code-signed
     // `bin/event` binary. `postinstall.mjs` detects it and skips the source
     // build. Its source in helper/ is not part of the
     // tarball, so `build-event.mjs` only matters for git-clone-from-source installs. If
