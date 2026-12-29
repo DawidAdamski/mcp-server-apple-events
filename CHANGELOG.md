@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** twelve tools replace the five 1.x tools. Each tool only reads, writes, deletes or invites, and carries MCP annotations. The README lists the new names. Move permission rules in your MCP client to them before you upgrade.
 - **Breaking:** subtask `toggle` and the separate subtask read are removed. Use `update` with `completed`, and read the reminder by `id`.
 - Arguments are validated before the server asks for confirmation.
+- **Breaking:** a call with an unknown field fails and names the allowed fields. Before, the field was ignored, so a misspelled filter returned every record.
 - **Breaking:** the server asks the user before deletions, invitations and changes to events with attendees. `--confirm invite|destructive|all|off` sets the policy. `--require-write-confirmation` is removed; use `--confirm all`.
 - The question names the item and shows what other people will receive. It uses an MCP form, or a macOS dialog if the client has no forms. The server waits 170 seconds, and refuses if the item changed in the meantime or the text is too long to show.
 - Deleting one occurrence is refused when the event does not repeat or `occurrenceDate` has no time.

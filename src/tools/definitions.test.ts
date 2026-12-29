@@ -2,9 +2,56 @@
  * Tests for the published tool definitions. registry.test.ts pins the fields.
  */
 
-import { TOOLS } from './registry.js';
+import type { z } from 'zod/v3';
+import { objectSchemaOf } from '../validation/unknownFields.js';
+import { REGISTRY, TOOLS } from './registry.js';
+
+interface PublishedObject {
+  properties?: Record<string, object>;
+  additionalProperties?: boolean;
+}
+const fieldsOf = (schema?: z.ZodTypeAny) =>
+  Object.keys(objectSchemaOf(schema)?.shape ?? {}).sort();
 
 describe('Tools Definitions', () => {
+  describe('parity with validation', () => {
+    it.each([
+      ...REGISTRY,
+    ])('%s publishes the fields that it accepts', (_name, entry) => {
+      const { inputSchema } = entry.definition;
+      const accepted =
+        'actions' in entry
+          ? [
+              'action',
+              ...Object.values(entry.actions).flatMap((o) =>
+                fieldsOf(o.schema),
+              ),
+            ]
+          : fieldsOf(entry.operation.schema);
+      expect(Object.keys(inputSchema.properties ?? {}).sort()).toEqual(
+        [...new Set(accepted)].sort(),
+      );
+      expect(inputSchema.additionalProperties).toBe(false);
+    });
+
+    it.each([
+      'recurrence',
+      'locationTrigger',
+    ])('%s publishes the fields that it accepts', (field) => {
+      const entry = REGISTRY.get('reminders_write');
+      if (!entry || !('actions' in entry)) throw new Error('no actions');
+      const published = entry.definition.inputSchema.properties?.[
+        field
+      ] as PublishedObject;
+      for (const { schema } of Object.values(entry.actions)) {
+        expect(Object.keys(published.properties ?? {}).sort()).toEqual(
+          fieldsOf(objectSchemaOf(schema)?.shape[field]),
+        );
+      }
+      expect(published.additionalProperties).toBe(false);
+    });
+  });
+
   describe('TOOLS export', () => {
     it('should have correct dueWithin options enum', () => {
       const remindersTool = TOOLS.find(

@@ -1216,16 +1216,13 @@ describe('Tool Handlers', () => {
       );
     });
 
-    it('silently drops filterAccount (dropped: not exposed by the event CLI)', async () => {
-      mockCalendarRepository.findEvents.mockResolvedValue([]);
-      // Cast through `unknown`: the tool args interface no longer declares
-      // filterAccount, but Zod still parses-and-strips it on the read path.
-      await handleReadCalendarEvents({
+    it('rejects filterAccount, which the event CLI does not expose', async () => {
+      const result = await handleReadCalendarEvents({
         action: 'read',
         filterAccount: 'Google',
-      } as unknown as Parameters<typeof handleReadCalendarEvents>[0]);
-      const call = mockCalendarRepository.findEvents.mock.calls[0]?.[0];
-      expect(call).not.toHaveProperty('accountName');
+      });
+      expect(result.isError).toBe(true);
+      expect(mockCalendarRepository.findEvents).not.toHaveBeenCalled();
     });
   });
 

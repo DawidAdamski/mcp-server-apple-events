@@ -40,6 +40,7 @@ const input = (
   type: 'object',
   properties,
   ...(required.length ? { required } : {}),
+  additionalProperties: false,
 });
 
 const REMINDER_WRITE_FIELDS: Properties = {
@@ -129,6 +130,7 @@ const REMINDER_WRITE_FIELDS: Properties = {
       },
     },
     required: ['frequency'],
+    additionalProperties: false,
   },
   clearRecurrence: flag(
     'Update only. Remove the repeat rule. Cannot be true when recurrence is supplied.',

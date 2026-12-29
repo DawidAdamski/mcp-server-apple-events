@@ -51,6 +51,14 @@ function selectOperation(entry: ToolEntry, action: unknown) {
   return Object.entries(entry.actions).find(([name]) => name === action)?.[1];
 }
 
+/** Lets an error say which other action has a field. */
+const otherActionSchemas = (entry: ToolEntry, action: unknown) =>
+  Object.fromEntries(
+    Object.entries('actions' in entry ? entry.actions : {})
+      .filter(([name]) => name !== action)
+      .map(([name, { schema }]) => [name, schema]),
+  );
+
 /** Whether to ask. `if-attendees` depends on the event, so it needs a lookup. */
 function approvalRule(
   policy: ConfirmPolicy,
@@ -78,7 +86,9 @@ export async function handleToolCall(
   // Bind approval to a snapshot so caller changes during confirmation cannot
   // change the operation that the user reviewed.
   const snapshot = structuredClone(args ?? {});
-  const { action, ...fields } = snapshot;
+  const { action, ...withoutAction } = snapshot;
+  // Without actions, an "action" field is an unknown field like any other.
+  const fields = 'actions' in entry ? withoutAction : snapshot;
   const operation = selectOperation(entry, action);
   if (!operation) {
     return createErrorResponse(
@@ -89,7 +99,11 @@ export async function handleToolCall(
   // Never ask the user to approve a call that cannot run.
   let values: object;
   try {
-    values = validateInput(operation.schema, fields);
+    values = validateInput(
+      operation.schema,
+      fields,
+      otherActionSchemas(entry, action),
+    );
   } catch (error) {
     if (!(error instanceof ValidationError)) throw error;
     return createErrorResponse(error.message);

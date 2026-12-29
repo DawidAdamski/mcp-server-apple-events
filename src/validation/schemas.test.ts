@@ -25,6 +25,20 @@ import {
   validateInput,
 } from './schemas.js';
 
+/** Each field alone, added to a valid input, must be refused by name. */
+const expectUnknown = (
+  schema: z.ZodTypeAny,
+  valid: object,
+  unknown: Record<string, unknown>,
+) => {
+  expect(() => validateInput(schema, valid)).not.toThrow();
+  for (const [field, value] of Object.entries(unknown)) {
+    expect(() => validateInput(schema, { ...valid, [field]: value })).toThrow(
+      `Unknown field "${field}".`,
+    );
+  }
+};
+
 describe('ValidationSchemas', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -846,13 +860,16 @@ describe('ValidationSchemas', () => {
         ).toThrow();
       });
 
-      it('rejects clearLocationTrigger on create before the reminder is saved', () => {
+      it('rejects clearLocationTrigger on create', () => {
         expect(() =>
-          CreateReminderSchema.parse({
-            title: 'Home',
-            clearLocationTrigger: true,
-          }),
-        ).toThrow(/only supported on update/);
+          validateInput(
+            CreateReminderSchema,
+            { title: 'Home', clearLocationTrigger: true },
+            { update: UpdateReminderSchema },
+          ),
+        ).toThrow(
+          '"clearLocationTrigger" is only available for action "update".',
+        );
       });
 
       it('accepts clearLocationTrigger on update but not alongside a trigger', () => {
@@ -944,11 +961,8 @@ describe('ValidationSchemas', () => {
         ).toThrow(/endDate must be on or after startDate/);
       });
 
-      it('silently drops filterAccount (dropped: not exposed by the event CLI)', () => {
-        const parsed = ReadCalendarsSchema.parse({
-          filterAccount: 'Google',
-        }) as Record<string, unknown>;
-        expect(parsed.filterAccount).toBeUndefined();
+      it('rejects filterAccount', () => {
+        expectUnknown(ReadCalendarsSchema, {}, { filterAccount: 'Google' });
       });
     });
 
@@ -1018,16 +1032,16 @@ describe('ValidationSchemas', () => {
     });
 
     describe('Reminders schema alignment (event CLI subset)', () => {
-      it('does not silently discard an unsupported Reminders section', () => {
-        expect(() =>
-          CreateReminderSchema.parse({ title: 'Test', section: 'Work' }),
-        ).toThrow(/EventKit/);
-        expect(() =>
-          UpdateReminderSchema.parse({ id: 'test', targetSection: 'Work' }),
-        ).toThrow(/EventKit/);
-        expect(() =>
-          ReadRemindersSchema.parse({ filterSection: 'Work' }),
-        ).toThrow(/EventKit/);
+      it('explains that sections are not supported', () => {
+        for (const [schema, input] of [
+          [CreateReminderSchema, { title: 'Test', section: 'Work' }],
+          [UpdateReminderSchema, { id: 'test', targetSection: 'Work' }],
+          [ReadRemindersSchema, { filterSection: 'Work' }],
+        ] as const) {
+          expect(() => validateInput<unknown>(schema, input)).toThrow(
+            /EventKit does not expose Reminders sections/,
+          );
+        }
       });
 
       it('keeps create alarms for a timed due date', () => {
@@ -1055,12 +1069,12 @@ describe('ValidationSchemas', () => {
         { clearAlarms: true },
       ])('rejects update-only alarm fields on create: %j', (fields) => {
         expect(() =>
-          CreateReminderSchema.parse({
-            title: 'Notify me',
-            dueDate: '2027-01-15 10:00:00',
-            ...fields,
-          }),
-        ).toThrow(/only supported on update/);
+          validateInput(
+            CreateReminderSchema,
+            { title: 'Notify me', dueDate: '2027-01-15 10:00:00', ...fields },
+            { update: UpdateReminderSchema },
+          ),
+        ).toThrow(/is only available for action "update"/);
       });
 
       it.each([
@@ -1137,31 +1151,23 @@ describe('ValidationSchemas', () => {
         expect(parsed.subtasks).toEqual(['Step 1']);
       });
 
-      it('keeps locationTrigger and strips unsupported fields on create', () => {
-        const parsed = CreateReminderSchema.parse({
+      it('keeps locationTrigger and rejects unsupported fields on create', () => {
+        const valid = {
           title: 'Trimmed',
-          recurrenceRules: [{ frequency: 'weekly', interval: 1 }],
           locationTrigger: {
             title: 'Office',
             latitude: 1,
             longitude: 2,
             proximity: 'enter',
           },
+        };
+        expect(CreateReminderSchema.parse(valid)).toEqual(valid);
+        expectUnknown(CreateReminderSchema, valid, {
+          recurrenceRules: [{ frequency: 'weekly', interval: 1 }],
           startDate: '2024-01-15T09:00:00Z',
           location: 'Office',
           completed: true,
-        }) as Record<string, unknown>;
-
-        expect(parsed.recurrenceRules).toBeUndefined();
-        expect(parsed.locationTrigger).toEqual({
-          title: 'Office',
-          latitude: 1,
-          longitude: 2,
-          proximity: 'enter',
         });
-        expect(parsed.startDate).toBeUndefined();
-        expect(parsed.location).toBeUndefined();
-        expect(parsed.completed).toBeUndefined();
       });
 
       it('UpdateReminderSchema keeps start/due dates, priority, completed, tags', () => {
@@ -1183,17 +1189,16 @@ describe('ValidationSchemas', () => {
         expect(parsed.removeTags).toEqual(['todo']);
       });
 
-      it('strips legacy recurrenceRules, location and completionDate on update', () => {
-        const parsed = UpdateReminderSchema.parse({
-          id: 'rem-1',
-          recurrenceRules: [{ frequency: 'monthly', interval: 1 }],
-          location: 'Office',
-          completionDate: '2024-01-16T10:00:00Z',
-        }) as Record<string, unknown>;
-
-        for (const field of ['recurrenceRules', 'location', 'completionDate']) {
-          expect(parsed[field]).toBeUndefined();
-        }
+      it('rejects legacy recurrenceRules, location and completionDate on update', () => {
+        expectUnknown(
+          UpdateReminderSchema,
+          { id: 'rem-1' },
+          {
+            recurrenceRules: [{ frequency: 'monthly', interval: 1 }],
+            location: 'Office',
+            completionDate: '2024-01-16T10:00:00Z',
+          },
+        );
       });
     });
 
@@ -1214,64 +1219,45 @@ describe('ValidationSchemas', () => {
         expect(parsed.targetCalendar).toBe('Work');
       });
 
-      it('CreateCalendarEventSchema keeps writable fields and strips unsupported fields', () => {
-        const parsed = CreateCalendarEventSchema.parse({
+      it('CreateCalendarEventSchema keeps writable fields and rejects unsupported fields', () => {
+        const valid = {
           title: 'Writable fields',
           startDate: '2025-11-04T09:00:00+08:00',
           endDate: '2025-11-04T10:00:00+08:00',
           alarms: [15, 60],
+          url: 'https://example.com',
+          availability: 'busy',
+        };
+        expect(CreateCalendarEventSchema.parse(valid)).toEqual(valid);
+        expectUnknown(CreateCalendarEventSchema, valid, {
           recurrenceRules: [{ frequency: 'weekly', interval: 1 }],
           structuredLocation: { title: 'Office', latitude: 1, longitude: 2 },
-          url: 'https://example.com',
           isAllDay: true,
-          availability: 'busy',
-        }) as Record<string, unknown>;
-
-        expect(parsed.alarms).toEqual([15, 60]);
-        expect(parsed.url).toBe('https://example.com');
-        expect(parsed.availability).toBe('busy');
-        for (const field of [
-          'recurrenceRules',
-          'structuredLocation',
-          'isAllDay',
-        ]) {
-          expect(parsed[field]).toBeUndefined();
-        }
+        });
       });
 
-      it('UpdateCalendarEventSchema drops span (event has no --span on update)', () => {
-        const parsed = UpdateCalendarEventSchema.parse({
-          id: 'evt-1',
-          span: 'future-events',
-        }) as Record<string, unknown>;
-        // span is honored only by DeleteCalendarEventSchema; on update it
-        // would be silently ignored, so we reject it from the input schema.
-        expect(parsed.span).toBeUndefined();
+      it('UpdateCalendarEventSchema rejects span, which only a delete has', () => {
+        expectUnknown(
+          UpdateCalendarEventSchema,
+          { id: 'evt-1' },
+          { span: 'future-events' },
+        );
       });
 
-      it('UpdateCalendarEventSchema keeps writable fields and strips unsupported fields', () => {
-        const parsed = UpdateCalendarEventSchema.parse({
+      it('UpdateCalendarEventSchema keeps writable fields and rejects unsupported fields', () => {
+        const valid = {
           id: 'evt-1',
           alarms: [15, 30],
+          url: null,
+          availability: 'free',
+        };
+        expect(UpdateCalendarEventSchema.parse(valid)).toEqual(valid);
+        expectUnknown(UpdateCalendarEventSchema, valid, {
           recurrenceRules: [{ frequency: 'weekly', interval: 1 }],
           clearRecurrence: true,
           structuredLocation: null,
-          url: null,
           isAllDay: true,
-          availability: 'free',
-        }) as Record<string, unknown>;
-
-        expect(parsed.alarms).toEqual([15, 30]);
-        expect(parsed.url).toBeNull();
-        expect(parsed.availability).toBe('free');
-        for (const field of [
-          'recurrenceRules',
-          'clearRecurrence',
-          'structuredLocation',
-          'isAllDay',
-        ]) {
-          expect(parsed[field]).toBeUndefined();
-        }
+        });
       });
 
       it('UpdateCalendarEventSchema rejects conflicting alarm modes and negative offsets', () => {
@@ -1307,11 +1293,12 @@ describe('ValidationSchemas', () => {
         expect(parsed.availability).toBe('free');
       });
 
-      it('ReadCalendarEventsSchema silently strips filterAccount (not surfaced by event)', () => {
-        const parsed = ReadCalendarEventsSchema.parse({
-          filterAccount: 'iCloud',
-        }) as Record<string, unknown>;
-        expect(parsed.filterAccount).toBeUndefined();
+      it('ReadCalendarEventsSchema rejects filterAccount', () => {
+        expectUnknown(
+          ReadCalendarEventsSchema,
+          {},
+          { filterAccount: 'iCloud' },
+        );
       });
     });
 
@@ -1323,12 +1310,12 @@ describe('ValidationSchemas', () => {
         expect(parsed.name).toBe('Project Alpha');
       });
 
-      it('CreateReminderListSchema silently strips the now-unsupported color field', () => {
-        const parsed = CreateReminderListSchema.parse({
-          name: 'Project Alpha',
-          color: '#FF5733',
-        }) as Record<string, unknown>;
-        expect(parsed.color).toBeUndefined();
+      it('CreateReminderListSchema rejects color', () => {
+        expectUnknown(
+          CreateReminderListSchema,
+          { name: 'Project Alpha' },
+          { color: '#FF5733' },
+        );
       });
 
       it('UpdateReminderListSchema requires both current name and new name', () => {

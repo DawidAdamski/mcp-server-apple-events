@@ -1,6 +1,7 @@
 import { z } from 'zod/v3';
 import { VALIDATION } from '../utils/constants.js';
 import { parseReminderDueDate } from '../utils/reminderDateParser.js';
+import { describeUnknownField } from './unknownFields.js';
 
 // Security patterns – allow printable Unicode text while blocking dangerous control and delimiter chars.
 // Allows standard printable ASCII, extended Latin, CJK, plus newlines/tabs for notes.
@@ -509,6 +510,7 @@ export const ReminderRecurrenceSchema = z
     daysOfMonth: z.array(z.number().int().min(1).max(31)).min(1).optional(),
     monthsOfYear: z.array(z.number().int().min(1).max(12)).min(1).optional(),
   })
+  .strict()
   .superRefine((value, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
@@ -590,21 +592,6 @@ function checkAlarmModes(
   }
 }
 
-const ReminderAlarmFields = {
-  alarms: AlarmMinutesSchema.optional(),
-  addAlarms: AlarmMinutesSchema.optional(),
-  clearAlarms: z.boolean().optional(),
-};
-
-// Zod otherwise strips unknown fields, silently broadening a filtered read
-// or reporting a successful write to a section that EventKit cannot address.
-const UnsupportedSection = z
-  .never({
-    invalid_type_error:
-      'EventKit does not expose Reminders sections. Use lists or tags instead.',
-  })
-  .optional();
-
 const TargetListSchema = SafeListNameSchema.refine(
   (value) => value === undefined || value.trim() !== '',
   'Provide a nonblank targetList or omit it.',
@@ -617,8 +604,6 @@ const BaseReminderFields = {
   note: SafeNoteSchema,
   url: SafeUrlSchema,
   targetList: TargetListSchema,
-  section: UnsupportedSection,
-  targetSection: UnsupportedSection,
   priority: PriorityValueSchema,
   tags: TagArraySchema,
   subtasks: SubtaskTitleArraySchema,
@@ -634,25 +619,10 @@ export const SafeIdSchema = z.string().min(1, 'ID cannot be empty');
 export const CreateReminderSchema = z
   .object({
     ...BaseReminderFields,
-    ...ReminderAlarmFields,
-    clearLocationTrigger: z.boolean().optional(),
-    clearRecurrence: z.boolean().optional(),
+    alarms: AlarmMinutesSchema.optional(),
   })
+  .strict()
   .superRefine((value, ctx) => {
-    if (value.clearLocationTrigger === true) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['clearLocationTrigger'],
-        message: 'clearLocationTrigger is only supported on update',
-      });
-    }
-    if (value.addAlarms !== undefined || value.clearAlarms === true) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['alarms'],
-        message: 'addAlarms and clearAlarms are only supported on update',
-      });
-    }
     if (
       value.alarms?.length &&
       (value.dueDate === undefined || DATE_ONLY_PATTERN.test(value.dueDate))
@@ -661,13 +631,6 @@ export const CreateReminderSchema = z
         code: z.ZodIssueCode.custom,
         path: ['dueDate'],
         message: ALARM_NEEDS_DUE_TIME,
-      });
-    }
-    if (value.clearRecurrence === true) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['clearRecurrence'],
-        message: 'clearRecurrence is only supported on update',
       });
     }
     if (value.recurrence !== undefined && value.dueDate === undefined) {
@@ -683,8 +646,6 @@ export const ReadRemindersSchema = z
   .object({
     id: SafeIdSchema.optional(),
     filterList: SafeListNameSchema,
-    section: UnsupportedSection,
-    filterSection: UnsupportedSection,
     showCompleted: z.boolean().optional().default(false),
     search: SafeSearchSchema,
     dueWithin: DueWithinEnum,
@@ -695,6 +656,7 @@ export const ReadRemindersSchema = z
     startDate: SafeDateSchema,
     endDate: SafeDateSchema,
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (!value.startDate || !value.endDate) return;
     // `parseReminderDueDate` interprets a bare `YYYY-MM-DD` as local midnight,
@@ -716,8 +678,10 @@ export const ReadRemindersSchema = z
 /** Fields accepted by `event reminders update`. */
 export const UpdateReminderSchema = z
   .object({
-    ...ReminderAlarmFields,
     id: SafeIdSchema,
+    alarms: AlarmMinutesSchema.optional(),
+    addAlarms: AlarmMinutesSchema.optional(),
+    clearAlarms: z.boolean().optional(),
     title: SafeTextSchema.optional(),
     startDate: SafeDateSchema,
     dueDate: SafeDateSchema,
@@ -725,8 +689,6 @@ export const UpdateReminderSchema = z
     url: SafeUrlSchema,
     completed: z.boolean().optional(),
     targetList: TargetListSchema,
-    section: UnsupportedSection,
-    targetSection: UnsupportedSection,
     priority: PriorityValueSchema,
     tags: TagArraySchema,
     addTags: TagArraySchema,
@@ -736,6 +698,7 @@ export const UpdateReminderSchema = z
     locationTrigger: LocationTriggerInputSchema,
     clearLocationTrigger: z.boolean().optional(),
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.recurrence !== undefined && value.clearRecurrence === true) {
       ctx.addIssue({
@@ -767,7 +730,7 @@ export const UpdateReminderSchema = z
     }
   });
 
-export const DeleteReminderSchema = z.object({
+export const DeleteReminderSchema = z.strictObject({
   id: SafeIdSchema,
 });
 
@@ -779,12 +742,7 @@ const TimeZoneSchema = z
   .max(128, 'Timezone cannot exceed 128 characters')
   .optional();
 
-// Without this field, Zod would drop attendees and report a successful write.
-const UnsupportedAttendees = z
-  .never({ invalid_type_error: 'Use calendar_invite to add attendees.' })
-  .optional();
-
-export const CreateCalendarEventSchema = z.object({
+export const CreateCalendarEventSchema = z.strictObject({
   title: SafeTextSchema,
   startDate: createRequiredDateSchema('Start date'),
   endDate: createRequiredDateSchema('End date'),
@@ -800,10 +758,9 @@ export const CreateCalendarEventSchema = z.object({
   url: SafeUrlSchema,
   alarms: AlarmMinutesSchema.optional(),
   availability: WritableAvailabilitySchema,
-  attendees: UnsupportedAttendees,
 });
 
-export const ReadCalendarEventsSchema = z.object({
+export const ReadCalendarEventsSchema = z.strictObject({
   id: SafeIdSchema.optional(),
   filterCalendar: SafeListNameSchema,
   search: SafeSearchSchema,
@@ -850,8 +807,8 @@ export const UpdateCalendarEventSchema = z
     addAlarms: AlarmMinutesSchema.optional(),
     clearAlarms: z.boolean().optional(),
     availability: WritableAvailabilitySchema,
-    attendees: UnsupportedAttendees,
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (value.targetCalendar !== undefined) {
       ctx.addIssue({
@@ -864,7 +821,7 @@ export const UpdateCalendarEventSchema = z
     checkAlarmModes(value, ctx);
   });
 
-export const InviteCalendarAttendeesSchema = z.object({
+export const InviteCalendarAttendeesSchema = z.strictObject({
   id: SafeIdSchema,
   attendees: AttendeesSchema,
 });
@@ -875,6 +832,7 @@ export const DeleteCalendarEventSchema = z
     span: SpanSchema,
     occurrenceDate: SafeDateSchema,
   })
+  .strict()
   .superRefine((value, ctx) => {
     // span and occurrenceDate express contradictory intents — "this or all
     // following" versus "exactly this one". Silently honouring occurrenceDate
@@ -895,6 +853,7 @@ export const ReadCalendarsSchema = z
     startDate: SafeDateSchema,
     endDate: SafeDateSchema,
   })
+  .strict()
   .superRefine((value, ctx) => {
     if (!value.startDate || !value.endDate) return;
     // `parseReminderDueDate` interprets a bare `YYYY-MM-DD` as local midnight,
@@ -913,18 +872,18 @@ export const ReadCalendarsSchema = z
     }
   });
 
-export const ReadReminderListsSchema = z.object({});
+export const ReadReminderListsSchema = z.strictObject({});
 
-export const CreateReminderListSchema = z.object({
+export const CreateReminderListSchema = z.strictObject({
   name: RequiredListNameSchema,
 });
 
-export const UpdateReminderListSchema = z.object({
+export const UpdateReminderListSchema = z.strictObject({
   name: RequiredListNameSchema,
   newName: RequiredListNameSchema,
 });
 
-export const DeleteReminderListSchema = z.object({
+export const DeleteReminderListSchema = z.strictObject({
   name: RequiredListNameSchema,
 });
 
@@ -956,6 +915,7 @@ export class ValidationError extends Error {
  * @template T - Expected type after validation
  * @param {z.ZodSchema<T>} schema - Zod schema to validate against
  * @param {unknown} input - Input data to validate
+ * @param otherActions - Schemas of the tool's other actions, for hints
  * @returns {T} Validated and parsed data
  * @throws {ValidationError} Detailed validation error with field-specific messages
  * @description
@@ -973,33 +933,51 @@ export class ValidationError extends Error {
  * }
  * }
  */
-export const validateInput = <T>(schema: z.ZodSchema<T>, input: unknown): T => {
+export const validateInput = <T>(
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>,
+  input: unknown,
+  otherActions: Readonly<Record<string, z.ZodTypeAny>> = {},
+): T => {
+  let issues: z.ZodIssue[];
   try {
     return schema.parse(input);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      const errorMessages = error.errors
-        .map((err) => `${err.path.join('.')}: ${err.message}`)
-        .join('; ');
-
-      const errorDetails = error.errors.reduce<Record<string, string[]>>(
-        (acc, err) => {
-          const path = err.path.join('.');
-          acc[path] = acc[path] ?? [];
-          acc[path].push(err.message);
-          return acc;
-        },
-        {},
-      );
-
-      throw new ValidationError(
-        `Input validation failed: ${errorMessages}`,
-        errorDetails,
-      );
+    if (!(error instanceof z.ZodError)) {
+      throw new ValidationError('Input validation failed: Unknown error');
     }
-
-    throw new ValidationError('Input validation failed: Unknown error');
+    issues = error.issues;
   }
+
+  // Unknown fields come first: a misspelled name often causes the other issues.
+  const unknown: string[] = [];
+  const invalid: string[] = [];
+  // A map, because a field can be called "toString".
+  const details = new Map<string, string[]>();
+  const note = (field: string, message: string) => {
+    details.set(field, [...(details.get(field) ?? []), message]);
+  };
+  for (const issue of issues) {
+    if (issue.code === z.ZodIssueCode.unrecognized_keys) {
+      for (const key of issue.keys) {
+        const text = describeUnknownField(
+          key,
+          issue.path,
+          schema,
+          otherActions,
+        );
+        unknown.push(text);
+        note(key, text);
+      }
+    } else {
+      const path = issue.path.join('.');
+      invalid.push(path ? `${path}: ${issue.message}` : issue.message);
+      note(path, issue.message);
+    }
+  }
+  throw new ValidationError(
+    `Input validation failed: ${[...unknown, ...invalid].join('; ')}`,
+    Object.fromEntries(details),
+  );
 };
 
 /**
@@ -1014,24 +992,24 @@ const SubtaskOrderSchema = z
   .array(SubtaskIdSchema)
   .min(1, 'Order array cannot be empty');
 
-export const CreateSubtaskSchema = z.object({
+export const CreateSubtaskSchema = z.strictObject({
   reminderId: SafeIdSchema,
   title: SubtaskTitleSchema,
 });
 
-export const UpdateSubtaskSchema = z.object({
+export const UpdateSubtaskSchema = z.strictObject({
   reminderId: SafeIdSchema,
   subtaskId: SubtaskIdSchema,
   title: SubtaskTitleSchema.optional(),
   completed: z.boolean().optional(),
 });
 
-export const DeleteSubtaskSchema = z.object({
+export const DeleteSubtaskSchema = z.strictObject({
   reminderId: SafeIdSchema,
   subtaskId: SubtaskIdSchema,
 });
 
-export const ReorderSubtasksSchema = z.object({
+export const ReorderSubtasksSchema = z.strictObject({
   reminderId: SafeIdSchema,
   order: SubtaskOrderSchema,
 });

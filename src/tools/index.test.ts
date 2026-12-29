@@ -252,7 +252,7 @@ describe('handleToolCall', () => {
   it('shows the values of a change that has no question of its own', async () => {
     await handleToolCall(
       'reminders_lists_write',
-      { action: 'create', name: 'New', confirmed: true },
+      { action: 'create', name: 'New' },
       ask(),
     );
     expect(approve).toHaveBeenCalledWith(
@@ -406,12 +406,12 @@ describe('handleToolCall', () => {
     [
       'calendar_write',
       { action: 'create', title: 'x', ...times, attendees: ['a@example.com'] },
-      'Use calendar_invite to add attendees.',
+      'Unknown field "attendees". Use calendar_invite.',
     ],
     [
       'calendar_write',
       { action: 'update', id: '1', attendees: ['a@example.com'] },
-      'Use calendar_invite to add attendees.',
+      'Unknown field "attendees". Use calendar_invite.',
     ],
     [
       'calendar_write',
@@ -434,6 +434,81 @@ describe('handleToolCall', () => {
     expect(textOf(result)).toMatch(/^Input validation failed: /);
     expect(textOf(result)).toContain(text);
     expect(approve).not.toHaveBeenCalled();
+    expectNothingRan();
+  });
+
+  const recurrenceFields =
+    'frequency, interval, endDate, occurrenceCount, daysOfWeek, daysOfMonth, monthsOfYear';
+  it.each([
+    [
+      'reminders_lists_write',
+      { action: 'create', name: 'x', foo: 1 },
+      'Unknown field "foo". Allowed fields: name.',
+    ],
+    [
+      'reminders_write',
+      { action: 'create', title: 'x', addTags: ['a'] },
+      '"addTags" is only available for action "update".',
+    ],
+    [
+      'reminders_subtasks_write',
+      { action: 'create', reminderId: '1', title: 'x', subtaskId: 'aa' },
+      '"subtaskId" is only available for actions "update", "delete".',
+    ],
+    [
+      'reminders_write',
+      { action: 'update', id: '1', subtasks: ['a'] },
+      '"subtasks" is only available for action "create". To change an existing checklist use reminders_subtasks_write.',
+    ],
+    [
+      'calendar_write',
+      { action: 'update', id: '1', attendees: ['a@example.com'] },
+      'Unknown field "attendees". Use calendar_invite.',
+    ],
+    [
+      'reminders_write',
+      { action: 'create', title: 'x', section: 'Work' },
+      'Unknown field "section". EventKit does not expose Reminders sections. Use lists or tags instead.',
+    ],
+    [
+      'reminders_write',
+      {
+        action: 'create',
+        title: 'x',
+        dueDate: '2026-01-31',
+        recurrence: { frequency: 'daily', intervall: 2 },
+      },
+      `recurrence: Unknown field "intervall". Allowed fields: ${recurrenceFields}.`,
+    ],
+    [
+      'reminders_read',
+      { action: 'delete' },
+      'Unknown field "action". Allowed fields: id, filterList, showCompleted, search, dueWithin, filterPriority, filterRecurring, filterLocationBased, filterTags, startDate, endDate.',
+    ],
+    [
+      'reminders_lists_read',
+      { foo: 1 },
+      'Unknown field "foo". This tool takes no fields.',
+    ],
+    [
+      'reminders_lists_write',
+      { action: 'create', toString: 1, name: 5, foo: 1 },
+      'Unknown field "toString". Allowed fields: name.; Unknown field "foo". Allowed fields: name.; name: Expected string, received number',
+    ],
+  ])('%s %j explains the unknown field', async (name, args, text) => {
+    expect(await handleToolCall(name, args, ask())).toEqual(
+      failure(`Input validation failed: ${text}`),
+    );
+  });
+
+  it.each([
+    ...READS,
+    ...CHANGES,
+  ])('%s %j rejects an unknown field before anything else', async (name, args) => {
+    const result = await handleToolCall(name, { ...args, foo: 1 }, ask());
+    expect(textOf(result)).toContain('Unknown field "foo".');
+    expect(approve).not.toHaveBeenCalled();
+    expect(getRepositories).not.toHaveBeenCalled();
     expectNothingRan();
   });
 
