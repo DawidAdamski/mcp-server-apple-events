@@ -1070,7 +1070,9 @@ describe('ReminderRepository (event CLI backend)', () => {
 
       await expect(
         reminderRepository.updateReminderList('Missing', 'New'),
-      ).rejects.toThrow("List 'Missing' not found.");
+      ).rejects.toThrow(
+        "List 'Missing' not found. Call reminders_lists_read for exact names. Nothing was changed.",
+      );
     });
   });
 
@@ -1082,7 +1084,7 @@ describe('ReminderRepository (event CLI backend)', () => {
         title: 'Work',
       });
       await expect(reminderRepository.checkDeleteList('None')).rejects.toThrow(
-        "List 'None' not found.",
+        "List 'None' not found. Call reminders_lists_read for exact names. Nothing was changed.",
       );
       expect(mockPlain).not.toHaveBeenCalled();
     });

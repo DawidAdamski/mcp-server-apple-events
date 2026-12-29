@@ -1,5 +1,5 @@
 import { z } from 'zod/v3';
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 import type { NetworkConfig } from './networkConfig.js';
 
 type Entity = 'reminders' | 'calendar_events' | 'reminder_lists';
@@ -29,15 +29,20 @@ const deleteSchema = z.object({
 
 class D1ResponseError extends CliUserError {}
 
-const invalidResponse = () => new D1ResponseError('Invalid sync response.');
+const invalidResponse = (mayHaveChanged = false) =>
+  new D1ResponseError(`Invalid sync response. ${outcomeText(mayHaveChanged)}`);
 const conflict = () =>
   new CliUserError('Sync conflict. Refresh the records before retrying.');
 
 // Enforce Swift's 10 MiB pull / 1 MiB acknowledgement limits while streaming,
 // including responses without Content-Length or with compressed bodies.
-async function readJson(response: Response, limit: number): Promise<unknown> {
+async function readJson(
+  response: Response,
+  limit: number,
+  mayHaveChanged: boolean,
+): Promise<unknown> {
   const reader = response.body?.getReader();
-  if (!reader) throw invalidResponse();
+  if (!reader) throw invalidResponse(mayHaveChanged);
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let text = '';
   let bytes = 0;
@@ -46,13 +51,13 @@ async function readJson(response: Response, limit: number): Promise<unknown> {
       const chunk = await reader.read();
       if (chunk.done) break;
       bytes += chunk.value.byteLength;
-      if (bytes > limit) throw invalidResponse();
+      if (bytes > limit) throw invalidResponse(mayHaveChanged);
       text += decoder.decode(chunk.value, { stream: true });
     }
     return JSON.parse(text + decoder.decode());
   } catch {
     void reader.cancel().catch(() => undefined);
-    throw invalidResponse();
+    throw invalidResponse(mayHaveChanged);
   } finally {
     reader.releaseLock();
   }
@@ -72,6 +77,8 @@ export class D1SyncClient {
   ): Promise<unknown> {
     const url = `${this.config.apiUrl.replace(/\/+$/, '')}/api/v1/${path}`;
     const signal = AbortSignal.timeout(TIMEOUT_MS);
+    const isRead = method === 'GET';
+    const outcome = outcomeText(!isRead);
     try {
       const response = await this.fetchFn(url, {
         method,
@@ -88,20 +95,20 @@ export class D1SyncClient {
       if (response.status !== 200) {
         void response.body?.cancel().catch(() => undefined);
         throw new D1ResponseError(
-          `Sync request failed (HTTP ${response.status}).`,
+          `Sync request failed (HTTP ${response.status}). ${outcome}`,
         );
       }
-      return await readJson(response, method === 'GET' ? 10 * MIB : MIB);
+      return await readJson(response, isRead ? 10 * MIB : MIB, !isRead);
     } catch (error) {
       if (
         signal.aborted ||
         (error instanceof DOMException && error.name === 'TimeoutError')
       ) {
-        throw new CliUserError('Sync request timed out.');
+        throw new CliUserError(`Sync request timed out. ${outcome}`);
       }
       // Neither network exceptions nor remote error bodies are safe to display.
       if (error instanceof D1ResponseError) throw error;
-      throw new CliUserError('Sync request failed.');
+      throw new CliUserError(`Sync request failed. ${outcome}`);
     }
   }
 
@@ -154,7 +161,7 @@ export class D1SyncClient {
           })),
         }),
       );
-      if (!result.success) throw invalidResponse();
+      if (!result.success) throw invalidResponse(true);
       const { synced, skipped, synced_ids: ids } = result.data;
       if (skipped > 0) throw conflict();
       // Older Workers acknowledge complete batches without listing row ids.
@@ -164,7 +171,7 @@ export class D1SyncClient {
           (ids.length !== batch.length ||
             ids.some((id, index) => id !== batch[index]?.id)))
       ) {
-        throw invalidResponse();
+        throw invalidResponse(true);
       }
     }
   }
@@ -177,7 +184,7 @@ export class D1SyncClient {
         last_modified: new Date().toISOString(),
       }),
     );
-    if (!result.success) throw invalidResponse();
+    if (!result.success) throw invalidResponse(true);
     if (result.data.result === 'rejected') throw conflict();
   }
 }

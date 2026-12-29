@@ -53,8 +53,8 @@ describe('D1SyncClient transport', () => {
     fakeFetch.mockResolvedValueOnce(new Response(stream, { status }));
     await expect(client.delete('reminders', 'id')).rejects.toThrow(
       status === 200
-        ? /^Invalid sync response\.$/
-        : /^Sync request failed \(HTTP 403\)\.$/,
+        ? /^Invalid sync response\. The change may have been saved\. Check with a read tool before you retry\.$/
+        : /^Sync request failed \(HTTP 403\)\. The change may have been saved\. Check with a read tool before you retry\.$/,
     );
     expect(cancel).toHaveBeenCalledTimes(1);
   });
@@ -66,7 +66,9 @@ describe('D1SyncClient transport', () => {
       new Response('private details', { status }),
     );
     await expect(client.pullAll('reminders')).rejects.toThrow(
-      new RegExp(`^Sync request failed \\(HTTP ${status}\\)\\.$`),
+      new RegExp(
+        `^Sync request failed \\(HTTP ${status}\\)\\. Nothing was changed\\.$`,
+      ),
     );
     expect(fakeFetch).toHaveBeenCalledTimes(1);
   });
@@ -78,8 +80,8 @@ describe('D1SyncClient transport', () => {
     fakeFetch.mockRejectedValueOnce(error);
     await expect(client.delete('reminders', 'private-id')).rejects.toThrow(
       error.name === 'TimeoutError'
-        ? /^Sync request timed out\.$/
-        : /^Sync request failed\.$/,
+        ? /^Sync request timed out\. The change may have been saved\. Check with a read tool before you retry\.$/
+        : /^Sync request failed\. The change may have been saved\. Check with a read tool before you retry\.$/,
     );
     expect(fakeFetch).toHaveBeenCalledTimes(1);
   });
@@ -92,7 +94,7 @@ describe('D1SyncClient transport', () => {
   ])('rejects invalid or oversized acknowledgements', async (response) => {
     fakeFetch.mockResolvedValueOnce(response);
     await expect(client.delete('reminders', 'id')).rejects.toThrow(
-      /^Invalid sync response\.$/,
+      /^Invalid sync response\. The change may have been saved\. Check with a read tool before you retry\.$/,
     );
   });
 });
@@ -115,7 +117,7 @@ describe('pullAll', () => {
   ])('rejects malformed pages or conflicting row identities', async (page) => {
     reply(page);
     await expect(client.pullAll('reminders')).rejects.toThrow(
-      /Invalid sync response/,
+      /^Invalid sync response\. Nothing was changed\.$/,
     );
     expect(fakeFetch).toHaveBeenCalledTimes(1);
   });
@@ -124,7 +126,7 @@ describe('pullAll', () => {
     for (const cursor of ['1|a', '2|b', '1|a'])
       reply({ items: [], cursor, has_more: true });
     await expect(client.pullAll('reminders')).rejects.toThrow(
-      /Invalid sync response/,
+      /^Invalid sync response\. Nothing was changed\.$/,
     );
     expect(fakeFetch).toHaveBeenCalledTimes(3);
   });
@@ -179,7 +181,7 @@ describe('push', () => {
   ])('checks batch acknowledgements', async (result) => {
     reply(result);
     await expect(client.push('reminders', [{ id: 'a' }])).rejects.toThrow(
-      /Invalid sync response/,
+      /Invalid sync response\. The change may have been saved/,
     );
   });
 

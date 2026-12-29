@@ -471,13 +471,17 @@ Invalid line
     it('should throw error if ID in order does not exist', () => {
       expect(() =>
         reorderSubtasks(['nonexistent', 'aaa11111', 'bbb22222'], existingNotes),
-      ).toThrow("Subtask with ID 'nonexistent' not found.");
+      ).toThrow(
+        "Subtask with ID 'nonexistent' not found. Call reminders_read with the reminder id for current subtask ids. Nothing was changed.",
+      );
     });
 
     it('should throw error if subtask ID is missing from order', () => {
       expect(() =>
         reorderSubtasks(['aaa11111', 'bbb22222'], existingNotes),
-      ).toThrow("Reorder array is missing subtask ID 'ccc33333'");
+      ).toThrow(
+        'order must list every subtask id once. Call reminders_read with the reminder id for current subtask ids. Nothing was changed.',
+      );
     });
 
     it('should handle single subtask', () => {

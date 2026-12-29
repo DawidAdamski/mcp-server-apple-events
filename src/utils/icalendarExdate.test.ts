@@ -122,7 +122,7 @@ describe('exceptOccurrence', () => {
 /**
  * Regressions from PR review. Each of these silently did the wrong thing:
  * the value-type mismatch produced an EXDATE matching no instance, and the
- * bare Errors were sanitized to "System error occurred" in production.
+ * bare Errors were hidden behind a generic text.
  */
 describe('exceptOccurrence — value type mirrors DTSTART', () => {
   const utcSeries = (dtstart: string) =>
@@ -189,7 +189,7 @@ describe('exceptOccurrence — refusals survive production error sanitising', ()
     ['malformed stamp', series, 'nope'],
     ['no VEVENT', ['BEGIN:VCALENDAR', 'END:VCALENDAR'], '20260921T160000'],
   ])('raises CliUserError for %s', (_label, lines, stamp) => {
-    // A bare Error is collapsed to "System error occurred" by createErrorMessage,
+    // createErrorMessage replaces the text of a bare Error,
     // which would hide the reason the refusal exists to convey.
     expect(() => exceptOccurrence(lines as string[], stamp as string)).toThrow(
       CliUserError,

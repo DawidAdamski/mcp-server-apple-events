@@ -5,6 +5,8 @@
 
 import { ValidationError } from '../validation/schemas.js';
 import {
+  CliInternalError,
+  CliPermissionError,
   CliUserError,
   handleAsyncOperation,
   isDevelopmentMode,
@@ -13,8 +15,14 @@ import {
 describe('ErrorHandling', () => {
   const originalEnv = process.env.NODE_ENV;
   const originalDebug = process.env.DEBUG;
+  let stderr: jest.SpyInstance;
+
+  beforeEach(() => {
+    stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
+  });
 
   afterEach(() => {
+    stderr.mockRestore();
     process.env.NODE_ENV = originalEnv;
     if (originalDebug === undefined) {
       delete process.env.DEBUG;
@@ -148,7 +156,7 @@ describe('ErrorHandling', () => {
       ).toContain(expectedText);
     });
 
-    it('should show detailed error in development mode', async () => {
+    it('keeps the original error out of the result in development mode', async () => {
       process.env.NODE_ENV = 'development';
 
       const mockOperation = jest
@@ -162,7 +170,7 @@ describe('ErrorHandling', () => {
 
       expect(result.content[0]).toHaveProperty('type', 'text');
       expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-        'Failed to test operation: Detailed error',
+        'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
       );
 
       process.env.NODE_ENV = originalEnv;
@@ -185,7 +193,7 @@ describe('ErrorHandling', () => {
 
       expect(result.content[0]).toHaveProperty('type', 'text');
       expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-        'Failed to test operation: System error occurred',
+        'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
       );
 
       process.env.NODE_ENV = originalNodeEnv;
@@ -202,7 +210,9 @@ describe('ErrorHandling', () => {
         'Calendar permission denied or restricted.\n\nPlease grant Full Calendar Access in:\nSystem Settings > Privacy & Security > Calendars';
       const mockOperation = jest
         .fn()
-        .mockRejectedValue(new Error(permissionMessage));
+        .mockRejectedValue(
+          new CliPermissionError(permissionMessage, 'calendars'),
+        );
 
       const result = await handleAsyncOperation(
         mockOperation,
@@ -231,7 +241,9 @@ describe('ErrorHandling', () => {
         'Calendar permission is write-only, but read access is required.\n\nPlease grant full calendar permissions in:\nSystem Settings > Privacy & Security > Calendars';
       const mockOperation = jest
         .fn()
-        .mockRejectedValue(new Error(permissionMessage));
+        .mockRejectedValue(
+          new CliPermissionError(permissionMessage, 'calendars'),
+        );
 
       const result = await handleAsyncOperation(
         mockOperation,
@@ -264,11 +276,11 @@ describe('ErrorHandling', () => {
       expect(result.isError).toBe(true);
       expect(result.content[0]).toHaveProperty('type', 'text');
       expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-        'Failed to test operation: System error occurred',
+        'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
       );
     });
 
-    it('should show detailed error when DEBUG is set', async () => {
+    it('keeps the original error out of the result when DEBUG is set', async () => {
       process.env.DEBUG = '1';
       process.env.NODE_ENV = 'production';
 
@@ -283,7 +295,7 @@ describe('ErrorHandling', () => {
 
       expect(result.content[0]).toHaveProperty('type', 'text');
       expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-        'Failed to test operation: Debug error',
+        'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
       );
 
       delete process.env.DEBUG;
@@ -300,7 +312,7 @@ describe('ErrorHandling', () => {
         expect(isDevelopmentMode()).toBe(true);
       });
 
-      it('Given NODE_ENV="development" And an internal error occurs When createErrorMessage generates the response Then the full error message is returned', async () => {
+      it('Given NODE_ENV="development" And an internal error occurs When createErrorMessage generates the response Then only stderr gets the original error', async () => {
         process.env.NODE_ENV = 'development';
         delete process.env.DEBUG;
 
@@ -315,7 +327,7 @@ describe('ErrorHandling', () => {
 
         expect(result.isError).toBe(true);
         expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-          'Failed to test operation: Internal database connection failed',
+          'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
         );
       });
     });
@@ -328,7 +340,7 @@ describe('ErrorHandling', () => {
         expect(isDevelopmentMode()).toBe(false);
       });
 
-      it('Given NODE_ENV="production" And DEBUG is not set And an internal error occurs When createErrorMessage generates the response Then "System error occurred" is returned', async () => {
+      it('Given NODE_ENV="production" And DEBUG is not set And an internal error occurs When createErrorMessage generates the response Then a generic text is returned', async () => {
         process.env.NODE_ENV = 'production';
         delete process.env.DEBUG;
 
@@ -343,7 +355,7 @@ describe('ErrorHandling', () => {
 
         expect(result.isError).toBe(true);
         expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-          'Failed to test operation: System error occurred',
+          'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
         );
       });
     });
@@ -356,7 +368,7 @@ describe('ErrorHandling', () => {
         expect(isDevelopmentMode()).toBe(true);
       });
 
-      it('Given NODE_ENV="production" And DEBUG="1" And an internal error occurs When createErrorMessage generates the response Then the full error message is returned', async () => {
+      it('Given NODE_ENV="production" And DEBUG="1" And an internal error occurs When createErrorMessage generates the response Then only stderr gets the original error', async () => {
         process.env.NODE_ENV = 'production';
         process.env.DEBUG = '1';
 
@@ -371,7 +383,7 @@ describe('ErrorHandling', () => {
 
         expect(result.isError).toBe(true);
         expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-          'Failed to test operation: Internal database connection failed',
+          'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
         );
       });
 
@@ -391,7 +403,7 @@ describe('ErrorHandling', () => {
         expect(isDevelopmentMode()).toBe(false);
       });
 
-      it('Given NODE_ENV is undefined And DEBUG is not set And an internal error occurs When createErrorMessage generates the response Then "System error occurred" is returned', async () => {
+      it('Given NODE_ENV is undefined And DEBUG is not set And an internal error occurs When createErrorMessage generates the response Then a generic text is returned', async () => {
         delete process.env.NODE_ENV;
         delete process.env.DEBUG;
 
@@ -406,7 +418,7 @@ describe('ErrorHandling', () => {
 
         expect(result.isError).toBe(true);
         expect((result.content[0] as { type: 'text'; text: string }).text).toBe(
-          'Failed to test operation: System error occurred',
+          'Failed to test operation: internal error. If this was a change, check with a read tool before you retry.',
         );
       });
     });
@@ -425,6 +437,31 @@ describe('ErrorHandling', () => {
 
         expect(isDevelopmentMode()).toBe(false);
       });
+    });
+  });
+
+  describe('private detail', () => {
+    const SECRET = 'secret access denied';
+
+    it.each([
+      [new Error(SECRET), 'internal error.'],
+      [new CliInternalError('the summary.', SECRET), 'the summary.'],
+    ])('goes to stderr in development mode only', async (error, shown) => {
+      const run = () =>
+        handleAsyncOperation(() => Promise.reject(error), 'read reminders');
+      delete process.env.DEBUG;
+
+      process.env.NODE_ENV = 'production';
+      const production = await run();
+      expect(stderr).not.toHaveBeenCalled();
+
+      process.env.NODE_ENV = 'development';
+      expect(await run()).toEqual(production);
+      expect(stderr).toHaveBeenCalledWith(expect.stringContaining(SECRET));
+
+      const text = JSON.stringify(production);
+      expect(text).toContain(`Failed to read reminders: ${shown}`);
+      expect(text).not.toContain(SECRET);
     });
   });
 
@@ -476,8 +513,9 @@ describe('ErrorHandling', () => {
         process.env.NODE_ENV = 'production';
         delete process.env.DEBUG;
 
-        const permissionError = new Error(
+        const permissionError = new CliPermissionError(
           'Calendar permission denied or restricted.\n\nPlease grant Full Calendar Access in:\nSystem Settings > Privacy & Security > Calendars',
+          'calendars',
         );
         const mockOperation = jest.fn().mockRejectedValue(permissionError);
 

@@ -16,7 +16,13 @@ import {
   getEnvironmentBinaryConfig,
 } from './binaryValidator.js';
 import { FILE_SYSTEM } from './constants.js';
-import { CliUserError } from './errorHandling.js';
+import {
+  CliInternalError,
+  CliPermissionError,
+  CliUserError,
+  outcomeText,
+  type PermissionDomain,
+} from './errorHandling.js';
 import { bufferToString } from './helpers.js';
 import { findProjectRoot } from './projectUtils.js';
 
@@ -161,7 +167,7 @@ const execFilePromise = (
     );
   });
 
-export type PermissionDomain = 'reminders' | 'calendars';
+export { CliPermissionError, type PermissionDomain };
 
 /**
  * Detects an `event` permission error and which EventKit domain it belongs to.
@@ -191,50 +197,34 @@ function detectPermissionDomain(message: string): PermissionDomain | null {
   return null;
 }
 
-/** Custom error class for permission-related failures from the `event` CLI. */
-export class CliPermissionError extends Error {
-  constructor(
-    message: string,
-    public readonly domain: PermissionDomain,
-  ) {
-    super(message);
-    this.name = 'CliPermissionError';
-  }
+const CHANGING_WORDS = ['create', 'update', 'delete'];
+
+/** True for `reminders update --id=…`, false for reads and `--help`. */
+function isChangingCommand(args: string[]): boolean {
+  const firstOption = args.findIndex((arg) => arg.startsWith('-'));
+  const words = firstOption === -1 ? args : args.slice(0, firstOption);
+  return (
+    args[words.length] !== '--help' &&
+    words.some((word) => CHANGING_WORDS.includes(word))
+  );
 }
 
-/**
- * Pulls the meaningful message out of `event`'s stderr. ArgumentParser prepends
- * `Error: ` to every EventCLIError and to its own usage errors, so we strip
- * that and trim trailing whitespace. The boolean signals whether the stderr
- * looked like a structured event-emitted error or some other failure mode.
- */
-function extractStderrMessage(stderr: string): {
-  message: string;
-  hadErrorPrefix: boolean;
-} {
-  const trimmed = stderr.replace(/\r?\n/g, '\n').trim();
-  if (!trimmed) return { message: '', hadErrorPrefix: false };
-  if (trimmed.startsWith('Error: ')) {
-    return {
-      message: trimmed.slice('Error: '.length),
-      hadErrorPrefix: true,
-    };
-  }
-  return { message: trimmed, hadErrorPrefix: false };
-}
+const unusableAnswer = (args: string[], detail: string): CliInternalError =>
+  new CliInternalError(
+    `the helper did not return a usable answer. ${outcomeText(isChangingCommand(args))}`,
+    detail,
+  );
 
-function throwForStderr(stderr: string): never {
-  const { message, hadErrorPrefix } = extractStderrMessage(stderr);
-  if (!message) {
-    throw new Error('event execution failed: unknown error');
-  }
-  // Only structured "Error: ..." stderr is treated as a user-actionable
-  // CliUserError or permission error. Anything else (panics, OS-level
-  // failures, etc.) is wrapped so the host surface mentions the `event`
-  // binary instead of attributing the message to our own code.
-  if (!hadErrorPrefix) {
-    throw new Error(`event execution failed: ${message}`);
-  }
+const couldNotStart = (error: unknown): CliInternalError =>
+  new CliInternalError(
+    `the helper could not start. Tell the user to rebuild bin/event. ${outcomeText(false)}`,
+    String(error),
+  );
+
+const STRUCTURED_PREFIX = 'Error: ';
+
+/** Only for text that `event` wrote for the user, after `Error: `. */
+function throwStructuredError(message: string): never {
   const domain = detectPermissionDomain(message);
   if (domain) {
     const hint =
@@ -251,47 +241,44 @@ async function runEventCli(
   args: string[],
 ): Promise<ExecResult> {
   // Preserve macOS responsibility attribution to the calling application.
-  const { result, error } = await execFilePromise(launch.cliPath, args);
-  const stderr = bufferToString(result.stderr) ?? '';
+  const { result, error } = await execFilePromise(launch.cliPath, args).catch(
+    (thrown: unknown) => {
+      throw couldNotStart(thrown);
+    },
+  );
+  if (!error) return result;
 
-  if (error) {
-    // Buffer overflow is checked ahead of the timeout branch because Node
-    // kills the child to enforce `maxBuffer` too, and the two diagnoses call
-    // for opposite fixes. Left unclassified it reaches the host as a bare
-    // Error and production formatting collapses it to "System error
-    // occurred", which names neither the cause nor the remedy.
-    if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
-      throw new CliUserError(
-        `event execution failed: output exceeded the ${MAX_CLI_STDOUT_BYTES}-byte ` +
-          'read buffer. Reads spanning many years of a large account can outgrow it; ' +
-          'narrow the date range, or raise MAX_CLI_STDOUT_BYTES in eventCli.ts.',
-      );
-    }
-    // Check the timeout first: `killed: true` is set only when *we* killed
-    // the child (verified: external signal deaths leave it false), so it is
-    // timeout-specific. stderr flushed before the kill is appended rather
-    // than allowed to mask the timeout diagnosis.
-    if (error.killed) {
-      const stderrDetail = stderr
-        ? ` (stderr before kill: ${stderr.trim()})`
-        : '';
-      throw new CliUserError(
-        `event execution failed: timed out after ${result.timeoutMs} ms (killed)${stderrDetail}. ` +
-          'The CLI was stuck — possible causes: an EventKit permission prompt that cannot ' +
-          'be displayed (headless/launchd context), a slow operation exceeding the timeout, ' +
-          'or a stalled system. Grant access in System Settings > Privacy & Security if a ' +
-          'prompt was expected; otherwise raise EVENTKIT_CLI_TIMEOUT_MS. A write operation ' +
-          'may have completed despite this error — verify before retrying.',
-      );
-    }
-    if (stderr) {
-      throwForStderr(stderr);
-    }
-    const msg = error.message || String(error);
-    throw new Error(`event execution failed: ${msg}`);
+  const outcome = outcomeText(isChangingCommand(args));
+  // Node also kills the child to enforce `maxBuffer`, so this check comes
+  // before the timeout: the two need opposite fixes.
+  if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+    throw new CliUserError(
+      `event execution failed: output exceeded the ${MAX_CLI_STDOUT_BYTES}-byte ` +
+        'read buffer. Reads spanning many years of a large account can outgrow it; ' +
+        `narrow the date range, or raise MAX_CLI_STDOUT_BYTES in eventCli.ts. ${outcome}`,
+    );
   }
+  // `killed` is true only when *we* killed the child: a death by an external
+  // signal leaves it false.
+  if (error.killed) {
+    throw new CliUserError(
+      `event execution failed: timed out after ${result.timeoutMs} ms (killed). ` +
+        'The CLI was stuck — possible causes: an EventKit permission prompt that cannot ' +
+        'be displayed (headless/launchd context), a slow operation exceeding the timeout, ' +
+        'or a stalled system. Grant access in System Settings > Privacy & Security if a ' +
+        `prompt was expected; otherwise raise EVENTKIT_CLI_TIMEOUT_MS. ${outcome}`,
+    );
+  }
+  // An exit code is a number. A string, such as ENOENT, means no process ran.
+  if (typeof error.code === 'string') throw couldNotStart(error);
 
-  return result;
+  const stderr = (bufferToString(result.stderr) ?? '')
+    .replace(/\r?\n/g, '\n')
+    .trim();
+  if (stderr.startsWith(STRUCTURED_PREFIX)) {
+    throwStructuredError(stderr.slice(STRUCTURED_PREFIX.length));
+  }
+  throw unusableAnswer(args, stderr || String(error));
 }
 
 function resolveLaunchOrThrow(): ResolvedLaunch {
@@ -337,7 +324,7 @@ To build it manually, clone the repository and run a local build:
 
 Then use the local path in your Claude Desktop config:
    "command": "node",
-   "args": ["/absolute/path/to/mcp-server-apple-events/bin/run.cjs"]`,
+   "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js"]`,
     );
   }
 
@@ -361,14 +348,13 @@ Then use the local path in your Claude Desktop config:
  * JSON document, so a leading note cannot turn a successful write into an
  * error.
  */
-function parseCliJson<T>(stdout: string): T {
+function parseCliJson<T>(stdout: string, args: string[]): T {
   try {
     return JSON.parse(stdout.trim()) as T;
   } catch (error) {
     const recovered = findJsonDocument(stdout);
     if (recovered) return recovered.value as T;
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`event execution failed: Invalid CLI output - ${detail}`);
+    throw unusableAnswer(args, `Invalid CLI output - ${String(error)}`);
   }
 }
 
@@ -455,7 +441,8 @@ async function checkReminderOptions(launch: ResolvedLaunch, args: string[]) {
  * @throws {CliPermissionError} on EventKit permission failure (domain-typed)
  * @throws {CliUserError} on application errors surfaced by `event` (Not found,
  *   Invalid input, ArgumentParser usage errors)
- * @throws {Error} when stdout is empty or unparseable
+ * @throws {CliInternalError} when the binary cannot start, or when it crashes
+ *   or prints nothing readable
  *
  * @security
  * - Uses `execFile` (not `exec`) so shell metacharacters in argv are inert.
@@ -467,11 +454,7 @@ export async function executeEventCliJson<T>(args: string[]): Promise<T> {
   const launch = resolveLaunchOrThrow();
   await checkReminderOptions(launch, args);
   const { stdout } = await runEventCli(launch, args);
-  const normalized = bufferToString(stdout);
-  if (!normalized) {
-    throw new Error('event execution failed: Empty CLI output');
-  }
-  return parseCliJson<T>(normalized);
+  return parseCliJson<T>(bufferToString(stdout) ?? '', args);
 }
 
 /**

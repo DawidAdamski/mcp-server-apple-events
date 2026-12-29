@@ -3,7 +3,11 @@
  * Runs a tool call: find the tool, validate, confirm, handle.
  */
 
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import {
+  type CallToolResult,
+  ErrorCode,
+  McpError,
+} from '@modelcontextprotocol/sdk/types.js';
 import type { ConfirmPolicy, ToolArguments } from '../types/index.js';
 import { MESSAGES } from '../utils/constants.js';
 import { handleAsyncOperation } from '../utils/errorHandling.js';
@@ -81,7 +85,13 @@ export async function handleToolCall(
   }: CallOptions = {},
 ): Promise<CallToolResult> {
   const entry = REGISTRY.get(name);
-  if (!entry) return createErrorResponse(MESSAGES.ERROR.UNKNOWN_TOOL(name));
+  if (!entry) {
+    // MCP makes this a protocol error, not a tool result.
+    throw new McpError(
+      ErrorCode.InvalidParams,
+      MESSAGES.ERROR.UNKNOWN_TOOL(name),
+    );
+  }
 
   // Bind approval to a snapshot so caller changes during confirmation cannot
   // change the operation that the user reviewed.

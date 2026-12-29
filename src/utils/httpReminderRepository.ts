@@ -19,7 +19,7 @@ import {
   prefilterReminderJsons,
   type ReminderFilters,
 } from './dateFiltering.js';
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 import { toEventDateISO } from './eventDateTime.js';
 import type { EventEncryption } from './eventEncryption.js';
 import { NotSupportedInThisModeError } from './networkConfig.js';
@@ -35,11 +35,17 @@ import {
 type SyncReminder = ReminderJSON & { isFlagged?: boolean };
 type SyncList = ListJSON & { isImmutable?: boolean };
 
-function unique<T>(matches: T[], kind: string): T {
+const FIND_LIST = 'Call reminders_lists_read for exact names.';
+const FIND_REMINDER = 'Call reminders_read for current ids.';
+
+function unique<T>(matches: T[], kind: string, nextStep: string): T {
   if (matches.length > 1)
     throw new CliUserError(`Ambiguous ${kind}. Refresh the synced records.`);
   const [match] = matches;
-  if (!match) throw new CliUserError(`${kind} not found.`);
+  if (!match)
+    throw new CliUserError(
+      `${kind} not found. ${nextStep} ${outcomeText(false)}`,
+    );
   return match;
 }
 
@@ -164,6 +170,7 @@ export class HttpReminderRepository implements IReminderRepository {
       unique(
         records.filter((r) => r.id === id),
         'Reminder',
+        FIND_REMINDER,
       ),
     );
   }
@@ -300,10 +307,12 @@ export class HttpReminderRepository implements IReminderRepository {
     const match = unique(
       lists.filter((list) => listKey(list.title) === key),
       'Reminder list',
+      FIND_LIST,
     );
     unique(
       lists.filter((list) => list.id === match.id),
       'Reminder list identifier',
+      FIND_LIST,
     );
     if (match.title !== name)
       throw new CliUserError('Use the exact reminder list name.');

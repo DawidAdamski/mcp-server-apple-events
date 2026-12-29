@@ -10,7 +10,7 @@ import type {
 import { mapEvent, resolveReadDateRange } from './calendarRepository.js';
 import { NOTES_UNAVAILABLE } from './constants.js';
 import type { D1SyncClient } from './d1SyncClient.js';
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 import { toEventDateISO } from './eventDateTime.js';
 import type { EventEncryption } from './eventEncryption.js';
 import { NotSupportedInThisModeError } from './networkConfig.js';
@@ -157,8 +157,16 @@ export class HttpCalendarRepository implements ICalendarRepository {
     );
     const [row] = matches;
     if (!row || matches.length !== 1)
-      throw new CliUserError('Calendar event not found or ambiguous.');
-    return this.encryption.decryptEvent(row);
+      throw new CliUserError(
+        `Calendar event not found or ambiguous. Call calendar_read with dates for current ids. ${outcomeText(false)}`,
+      );
+    try {
+      return this.encryption.decryptEvent(row);
+    } catch {
+      throw new CliUserError(
+        'Cannot decrypt this event. Check the encryption key.',
+      );
+    }
   }
 
   async findEventById(id: string): Promise<CalendarEvent> {
@@ -242,7 +250,13 @@ export class HttpCalendarRepository implements ICalendarRepository {
 
   private async save(event: EventJSON) {
     validateDates(event);
-    await this.client.push(entity, [this.encryption.encryptEvent(event)]);
+    let sealed: EventJSON;
+    try {
+      sealed = this.encryption.encryptEvent(event);
+    } catch {
+      throw new CliUserError('Cannot encrypt the event. No changes were sent.');
+    }
+    await this.client.push(entity, [sealed]);
     return mapSyncedEvent(event);
   }
 

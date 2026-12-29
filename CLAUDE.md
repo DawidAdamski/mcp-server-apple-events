@@ -133,6 +133,10 @@ return handleAsyncOperation(async () => {
 }, "operation description");
 ```
 
+Only `ValidationError`, `CliUserError` and `CliPermissionError` texts reach the model. For anything that may hold private text, throw `CliInternalError(summary, detail)`; `detail` goes to stderr in development mode only.
+
+Code that throws after a failed step states the outcome with `outcomeText(mayHaveChanged)`. This is correct only while every handler makes at most one changing call, and makes it last (`src/tools/outcomes.test.ts`).
+
 ## Testing
 
 - Tests use Jest with `@swc/jest`; type checking runs separately via `tsc --noEmit`

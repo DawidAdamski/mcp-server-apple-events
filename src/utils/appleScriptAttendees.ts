@@ -26,7 +26,7 @@
 
 import { execFile } from 'node:child_process';
 import { VALIDATION } from './constants.js';
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 
 /**
  * Wraps execFile explicitly rather than with promisify. `child_process.execFile`
@@ -35,17 +35,14 @@ import { CliUserError } from './errorHandling.js';
  * resolve to the bare stdout string and the shape would differ between test and
  * production. An explicit wrapper keeps both identical.
  */
-const runOsascript = (
-  script: string,
-): Promise<{ stdout: string; stderr: string }> =>
+const runOsascript = (script: string): Promise<{ stdout: string }> =>
   new Promise((resolve, reject) => {
-    execFile('osascript', ['-e', script], (error, stdout, stderr) => {
+    execFile('osascript', ['-e', script], (error, stdout) => {
       if (error) {
-        Object.assign(error, { stderr: String(stderr ?? '') });
         reject(error);
         return;
       }
-      resolve({ stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+      resolve({ stdout: String(stdout ?? '') });
     });
   });
 
@@ -76,13 +73,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 // against every RFC 5322 edge case.
 const EMAIL = VALIDATION.ATTENDEE_EMAIL_PATTERN;
 
-/**
- * Extends CliUserError so the message survives production error formatting.
- * Every failure on this path is something the caller can act on — an invalid
- * address, a missing or ambiguous event, an ungranted Automation permission —
- * and a bare Error is sanitized to "System error occurred", which names none
- * of them.
- */
+/** Extends CliUserError, because the caller can act on each of these. */
 export class AppleScriptAttendeeError extends CliUserError {}
 export class EventNotFoundError extends AppleScriptAttendeeError {}
 export class AmbiguousEventError extends AppleScriptAttendeeError {}
@@ -177,6 +168,13 @@ ${makeLines}
 end tell`;
 };
 
+const unconfirmed = () =>
+  new AppleScriptAttendeeError(
+    'Calendar did not confirm the invitation. Automation access may be missing ' +
+      '(System Settings → Privacy & Security → Automation). The invitation may ' +
+      'have been sent. Check attendees with calendar_read before you retry.',
+  );
+
 export const addAttendeesToEvent = async (
   input: AddAttendeesInput,
 ): Promise<{ updated: number }> => {
@@ -185,39 +183,28 @@ export const addAttendeesToEvent = async (
   }
   const script = buildAttendeeScript(input);
 
-  let stdout: string;
+  // Errors carry neither process output nor stored names, because both can
+  // hold text that a stranger wrote.
+  let output: string;
   try {
     // execFile with an argv array — the script is one argument, never a shell
     // string, so no shell metacharacter can be interpreted.
-    const result = await runOsascript(script);
-    stdout = result.stdout;
-  } catch (error) {
-    const stderr =
-      typeof error === 'object' && error !== null && 'stderr' in error
-        ? String((error as { stderr: unknown }).stderr)
-        : '';
-    throw new AppleScriptAttendeeError(
-      `osascript failed${stderr ? `: ${stderr.trim()}` : '.'} ` +
-        'Calendar automation access may not be granted ' +
-        '(System Settings → Privacy & Security → Automation).',
-    );
+    output = (await runOsascript(script)).stdout.trim();
+  } catch {
+    throw unconfirmed();
   }
-
-  const output = stdout.trim();
   if (output === 'NOTFOUND') {
     throw new EventNotFoundError(
-      `No event titled "${input.summary}" found on ${input.date} in calendar "${input.calendarName}".`,
+      `Calendar found no matching event. ${outcomeText(false)}`,
     );
   }
   if (output.startsWith('AMBIGUOUS:')) {
-    const count = output.split(':')[1] ?? '?';
     throw new AmbiguousEventError(
-      `${count} events titled "${input.summary}" start on ${input.date} in ` +
-        `"${input.calendarName}". Refusing to guess which one to invite to.`,
+      `Calendar found several events with this title on this day. ${outcomeText(false)}`,
     );
   }
   if (output.startsWith('OK:')) {
     return { updated: Number(output.split(':')[1] ?? 1) };
   }
-  throw new AppleScriptAttendeeError(`Unexpected osascript output: ${output}`);
+  throw unconfirmed();
 };

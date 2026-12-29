@@ -336,6 +336,21 @@ describe('ValidationSchemas', () => {
         expect(() => SafeDateSchema.parse(undefined)).not.toThrow();
       });
 
+      it('gives an example when the date does not exist', () => {
+        const example =
+          'must be a real date, for example \\"2026-01-31\\" or \\"2026-01-31 18:00:00\\".';
+        expect(() => SafeDateSchema.parse('2026-02-30')).toThrow(
+          `Date ${example}`,
+        );
+        expect(() =>
+          CreateCalendarEventSchema.parse({
+            title: 'A',
+            startDate: '2026-02-30',
+            endDate: '2026-03-01',
+          }),
+        ).toThrow(`Start date ${example}`);
+      });
+
       it('should reject invalid date formats', () => {
         expect(() => SafeDateSchema.parse('01/15/2024')).toThrow();
         expect(() => SafeDateSchema.parse('not-a-date')).toThrow();

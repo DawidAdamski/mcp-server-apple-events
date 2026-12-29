@@ -16,6 +16,12 @@
 
 import { webcrypto } from 'node:crypto';
 import type { Subtask, SubtaskProgress } from '../types/index.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
+
+const FIND_SUBTASK = `Call reminders_read with the reminder id for current subtask ids. ${outcomeText(false)}`;
+
+const subtaskNotFound = (id: string): CliUserError =>
+  new CliUserError(`Subtask with ID '${id}' not found. ${FIND_SUBTASK}`);
 
 // Subtask section markers
 const SUBTASK_START = '---SUBTASKS---';
@@ -202,7 +208,7 @@ export function updateSubtask(
   const index = subtasks.findIndex((s) => s.id === subtaskId);
 
   if (index === -1) {
-    throw new Error(`Subtask with ID '${subtaskId}' not found.`);
+    throw subtaskNotFound(subtaskId);
   }
 
   // findIndex returned a valid index, so subtasks[index] is defined.
@@ -231,7 +237,7 @@ export function removeSubtask(
   const index = subtasks.findIndex((s) => s.id === subtaskId);
 
   if (index === -1) {
-    throw new Error(`Subtask with ID '${subtaskId}' not found.`);
+    throw subtaskNotFound(subtaskId);
   }
 
   subtasks.splice(index, 1);
@@ -256,7 +262,7 @@ export function reorderSubtasks(
   // Validate all IDs exist
   for (const id of order) {
     if (!subtaskMap.has(id)) {
-      throw new Error(`Subtask with ID '${id}' not found.`);
+      throw subtaskNotFound(id);
     }
   }
 
@@ -264,8 +270,8 @@ export function reorderSubtasks(
   const orderSet = new Set(order);
   for (const subtask of subtasks) {
     if (!orderSet.has(subtask.id)) {
-      throw new Error(
-        `Reorder array is missing subtask ID '${subtask.id}'. All subtask IDs must be included.`,
+      throw new CliUserError(
+        `order must list every subtask id once. ${FIND_SUBTASK}`,
       );
     }
   }
@@ -274,7 +280,7 @@ export function reorderSubtasks(
   const reorderedSubtasks = order.map((id) => {
     const subtask = subtaskMap.get(id);
     if (!subtask) {
-      throw new Error(`Subtask with ID '${id}' not found.`);
+      throw subtaskNotFound(id);
     }
     return subtask;
   });

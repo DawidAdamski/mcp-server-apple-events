@@ -33,7 +33,7 @@ import {
   shiftDays,
   toDateOnly,
 } from './dateUtils.js';
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 import { readEventCatalog } from './eventCatalog.js';
 import { executeEventCliJson, executeEventCliPlain } from './eventCli.js';
 import {
@@ -457,7 +457,9 @@ class ReminderRepository implements IReminderRepository {
       );
     }
     if (!match) {
-      throw new CliUserError(`List '${name}' not found.`);
+      throw new CliUserError(
+        `List '${name}' not found. Call reminders_lists_read for exact names. ${outcomeText(false)}`,
+      );
     }
     return match;
   }

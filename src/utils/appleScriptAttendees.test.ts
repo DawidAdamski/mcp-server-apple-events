@@ -157,6 +157,9 @@ describe('addAttendeesToEvent', () => {
 
   it('raises EventNotFoundError when nothing matched', async () => {
     respondWith('NOTFOUND');
+    await expect(addAttendeesToEvent(args)).rejects.toThrow(
+      'Calendar found no matching event. Nothing was changed.',
+    );
     await expect(addAttendeesToEvent(args)).rejects.toBeInstanceOf(
       EventNotFoundError,
     );
@@ -167,20 +170,26 @@ describe('addAttendeesToEvent', () => {
   // the wrong event and send a real invitation for it.
   it('raises AmbiguousEventError rather than guessing when several matched', async () => {
     respondWith('AMBIGUOUS:3');
-    await expect(addAttendeesToEvent(args)).rejects.toThrow(/3/);
+    await expect(addAttendeesToEvent(args)).rejects.toThrow(
+      'Calendar found several events with this title on this day. Nothing was changed.',
+    );
     await expect(addAttendeesToEvent(args)).rejects.toBeInstanceOf(
       AmbiguousEventError,
     );
   });
 
-  it('surfaces an osascript failure with its stderr', async () => {
+  it('says that the invitation may have been sent, without process output', async () => {
     respondWith(
       '',
       'execution error: Not authorized (-1743)',
       new Error('failed'),
     );
     await expect(addAttendeesToEvent(args)).rejects.toThrow(
-      /-1743|not authorized/i,
+      /^Calendar did not confirm the invitation\. Automation access may be missing .* The invitation may have been sent\. Check attendees with calendar_read before you retry\.$/,
+    );
+    respondWith('private event title');
+    await expect(addAttendeesToEvent(args)).rejects.toThrow(
+      /^Calendar did not confirm the invitation\./,
     );
   });
 

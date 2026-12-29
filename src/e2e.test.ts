@@ -171,15 +171,13 @@ describe('MCP Server E2E Tests', () => {
       );
     });
 
-    it('should handle invalid tool names gracefully with isError flag', async () => {
-      const result = await client.callTool({
-        name: 'invalid_tool_name',
-        arguments: { action: 'read' },
-      });
-
-      expect(result.isError).toBe(true);
-      expect(result.content).toBeDefined();
-      expect(Array.isArray(result.content)).toBe(true);
+    it('rejects an invalid tool name with a protocol error', async () => {
+      await expect(
+        client.callTool({
+          name: 'invalid_tool_name',
+          arguments: { action: 'read' },
+        }),
+      ).rejects.toMatchObject({ code: -32602 });
     });
 
     it('should handle invalid action arguments', async () => {

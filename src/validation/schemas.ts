@@ -338,13 +338,16 @@ export const SafeSearchSchema = createSafeTextSchema(
   true,
 );
 
+const REAL_DATE =
+  'must be a real date, for example "2026-01-31" or "2026-01-31 18:00:00".';
+
 export const SafeDateSchema = z
   .string()
   .regex(
     DATE_PATTERN,
     "Date must be in format 'YYYY-MM-DD', 'YYYY-MM-DD HH:mm:ss', or ISO 8601 (e.g., '2025-10-30T04:00:00Z')",
   )
-  .refine(isValidDateInput, 'Date must be a real, parseable date/time')
+  .refine(isValidDateInput, `Date ${REAL_DATE}`)
   .optional();
 
 /**
@@ -358,10 +361,7 @@ const createRequiredDateSchema = (fieldName: string) =>
       DATE_PATTERN,
       `${fieldName} must be in format 'YYYY-MM-DD', 'YYYY-MM-DD HH:mm:ss', or ISO 8601`,
     )
-    .refine(
-      isValidDateInput,
-      `${fieldName} must be a real, parseable date/time`,
-    );
+    .refine(isValidDateInput, `${fieldName} ${REAL_DATE}`);
 
 /**
  * Validates a URL string against the project's URI policy.

@@ -54,6 +54,11 @@ const mockGetEnvironmentBinaryConfig =
     typeof getEnvironmentBinaryConfig
   >;
 
+const UNUSABLE = 'the helper did not return a usable answer. ';
+const UNCHANGED = 'Nothing was changed.';
+const UNKNOWN =
+  'The change may have been saved. Check with a read tool before you retry.';
+
 const invokeCallback = (
   optionsOrCallback?: ExecFileOptions | null | ExecFileCallback,
   callback?: ExecFileCallback,
@@ -254,7 +259,10 @@ describe('eventCli', () => {
 
       await expect(
         executeEventCliJson(['reminders', 'create', '--json']),
-      ).rejects.toThrow(/Invalid CLI output/);
+      ).rejects.toMatchObject({
+        message: UNUSABLE + UNKNOWN,
+        detail: expect.stringContaining('Invalid CLI output'),
+      });
     });
 
     it('recovers a note before a large document without re-parsing every object', async () => {
@@ -405,7 +413,7 @@ describe('eventCli', () => {
       ).rejects.toThrow("Missing expected argument '--title <title>'");
     });
 
-    it('falls back to the raw stderr when no "Error:" prefix is present', async () => {
+    it('keeps raw stderr out of the message when no "Error:" prefix is present', async () => {
       const error = Object.assign(new Error('Command failed'), {
         code: 1,
       }) as ExecFileException;
@@ -413,7 +421,10 @@ describe('eventCli', () => {
 
       await expect(
         executeEventCliJson(['reminders', 'list', '--json']),
-      ).rejects.toThrow(/event execution failed.*something blew up/);
+      ).rejects.toMatchObject({
+        message: UNUSABLE + UNCHANGED,
+        detail: 'something blew up',
+      });
     });
 
     it('throws when stdout is invalid JSON in JSON mode', async () => {
@@ -421,7 +432,10 @@ describe('eventCli', () => {
 
       await expect(
         executeEventCliJson(['reminders', 'list', '--json']),
-      ).rejects.toThrow(/Invalid CLI output/);
+      ).rejects.toMatchObject({
+        message: UNUSABLE + UNCHANGED,
+        detail: expect.stringContaining('Invalid CLI output'),
+      });
     });
 
     it('throws when stdout is empty in JSON mode', async () => {
@@ -429,7 +443,69 @@ describe('eventCli', () => {
 
       await expect(
         executeEventCliJson(['reminders', 'list', '--json']),
-      ).rejects.toThrow(/Empty CLI output/);
+      ).rejects.toThrow(UNUSABLE + UNCHANGED);
+    });
+  });
+
+  describe('outcome', () => {
+    const failWith = (fields: object) =>
+      respondWith({
+        stderr: 'secret access denied',
+        error: Object.assign(
+          new Error('Command failed: event --notes secret access denied'),
+          fields,
+        ) as ExecFileException,
+      });
+    const READ = ['reminders', 'list', '--json'];
+    const CHANGE = ['reminders', 'update', 'id', '--notes', 'x', '--json'];
+
+    it.each([
+      ['timeout', { killed: true, signal: 'SIGKILL' }, 'timed out'],
+      [
+        'full buffer',
+        { killed: true, code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' },
+        'read buffer',
+      ],
+      ['crash', { code: 1 }, UNUSABLE],
+      ['external signal', { killed: false, signal: 'SIGSEGV' }, UNUSABLE],
+    ])('depends on the command after a %s', async (_name, fields, text) => {
+      failWith(fields);
+      for (const [args, outcome] of [
+        [READ, UNCHANGED],
+        [['reminders', 'list', '--search', 'delete'], UNCHANGED],
+        [['reminders', 'update', '--help'], UNCHANGED],
+        [CHANGE, UNKNOWN],
+        [['reminders', 'lists', 'delete', 'id'], UNKNOWN],
+      ] as const) {
+        const { message } = await executeEventCliPlain([...args]).catch(
+          (e) => e,
+        );
+        expect(message).toContain(text);
+        expect(message.endsWith(outcome)).toBe(true);
+        expect(message).not.toContain('secret');
+      }
+    });
+
+    it.each([
+      ['reports ENOENT', () => failWith({ code: 'ENOENT' })],
+      [
+        'throws',
+        () =>
+          mockExecFile.mockImplementation(() => {
+            throw new Error('secret access denied');
+          }),
+      ],
+    ])('is unchanged when execFile %s', async (_name, arrange) => {
+      arrange();
+      await expect(executeEventCliPlain(CHANGE)).rejects.toMatchObject({
+        name: 'CliInternalError',
+        message: `the helper could not start. Tell the user to rebuild bin/event. ${UNCHANGED}`,
+      });
+    });
+
+    it('accepts empty output from a plain command', async () => {
+      respondWith({ stdout: '' });
+      await expect(executeEventCliPlain(CHANGE)).resolves.toBe('');
     });
   });
 
@@ -448,6 +524,11 @@ describe('eventCli', () => {
       await expect(
         executeEventCliJson(['reminders', 'list', '--json']),
       ).rejects.toThrow(/pnpm.*build/);
+      const error = (await executeEventCliJson(['reminders']).catch(
+        (thrown) => thrown,
+      )) as Error;
+      expect(error.message).toContain('dist/index.js');
+      expect(error.message).not.toContain('run.cjs');
     });
 
     it('uses findProjectRoot to compute the canonical bin/event path', async () => {
@@ -620,8 +701,8 @@ describe('eventCli', () => {
 
     it('does not let stderr flushed before the kill mask the timeout diagnosis', async () => {
       // Given the killed child flushed a line to stderr before blocking,
-      // when the timeout fires, then the error still reports the kill (with
-      // the stderr appended) instead of surfacing the stale line as the cause.
+      // when the timeout fires, then the error reports the kill without
+      // that line.
       const timeoutError = Object.assign(new Error('Command failed'), {
         killed: true,
         signal: 'SIGKILL',
@@ -635,9 +716,7 @@ describe('eventCli', () => {
       const promise = executeEventCliJson(['reminders', 'list', '--json']);
 
       await expect(promise).rejects.toThrow(/timed out after 30000 ms/);
-      await expect(promise).rejects.toThrow(
-        /stderr before kill: event: some warning/,
-      );
+      await expect(promise).rejects.not.toThrow(/some warning/);
     });
   });
 

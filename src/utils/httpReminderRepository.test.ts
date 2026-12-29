@@ -465,6 +465,16 @@ describe('D1 reminder lists', () => {
     }
   });
 
+  it('names the read tool when a record is missing', async () => {
+    const { repository } = fixture([], []);
+    await expect(repository.deleteReminder('r1')).rejects.toThrow(
+      'Reminder not found. Call reminders_read for current ids. Nothing was changed.',
+    );
+    await expect(repository.deleteReminderList('Work')).rejects.toThrow(
+      'Reminder list not found. Call reminders_lists_read for exact names. Nothing was changed.',
+    );
+  });
+
   it('does not create duplicate titles or overwrite an existing list on rename', async () => {
     const { repository, client } = fixture(
       [],

@@ -16,7 +16,7 @@
  * `calendar-auto-schedule`.
  */
 
-import { CliUserError } from './errorHandling.js';
+import { CliUserError, outcomeText } from './errorHandling.js';
 
 const ALLOWED_HOST = /^(caldav\.icloud\.com|p\d+-caldav\.icloud\.com)$/;
 const MAX_REDIRECTS = 5;
@@ -35,7 +35,7 @@ export interface CalDavResponse {
 }
 
 /**
- * Extends CliUserError so the message survives production error formatting.
+ * Extends CliUserError, because these texts are safe to show.
  * Every message raised here is hand-written and carries no credential or
  * server payload, and each names a condition the caller resolves (bad
  * password, stale resource, unreachable collection).
@@ -114,14 +114,18 @@ const buildHeaders = (
   return headers;
 };
 
-const timeoutError = (): CalDavError =>
+const READ_METHODS = ['GET', 'PROPFIND', 'REPORT'];
+const outcomeOf = (method: string): string =>
+  outcomeText(!READ_METHODS.includes(method));
+
+const timeoutError = (method: string): CalDavError =>
   new CalDavError(
-    'CalDAV request timed out after 30 seconds. Retry the request.',
+    `CalDAV request timed out after 30 seconds. ${outcomeOf(method)}`,
   );
 
-const responseLimitError = (): CalDavError =>
+const responseLimitError = (method: string): CalDavError =>
   new CalDavError(
-    'CalDAV response exceeds the 2 MiB limit. Ask the server to return a smaller response.',
+    `CalDAV response exceeds the 2 MiB limit. Ask the server to return a smaller response. ${outcomeOf(method)}`,
   );
 
 /**
@@ -139,6 +143,7 @@ const disposeResponseBody = (response: Response): void => {
 };
 
 const readResponseBody = async (
+  method: string,
   response: Response,
   signal: AbortSignal,
   timedOut: () => boolean,
@@ -147,7 +152,7 @@ const readResponseBody = async (
   if (!response.body) return '';
   if (signal.aborted) {
     disposeResponseBody(response);
-    throw timeoutError();
+    throw timeoutError(method);
   }
 
   const reader = response.body.getReader();
@@ -170,28 +175,28 @@ const readResponseBody = async (
   try {
     while (true) {
       const result = await reader.read();
-      if (timedOut()) throw timeoutError();
+      if (timedOut()) throw timeoutError(method);
       if (result.done) break;
 
       const chunk = result.value;
       byteCount += chunk.byteLength;
       if (byteCount > MAX_RESPONSE_BYTES) {
         cancelReader();
-        const error = responseLimitError();
+        const error = responseLimitError(method);
         abortRequest();
         throw error;
       }
       body += decoder.decode(chunk, { stream: true });
     }
-    if (timedOut()) throw timeoutError();
+    if (timedOut()) throw timeoutError(method);
     body += decoder.decode();
     return body;
   } catch (error) {
     cancelReader();
     if (error instanceof CalDavError) throw error;
-    if (timedOut()) throw timeoutError();
+    if (timedOut()) throw timeoutError(method);
     throw new CalDavError(
-      'Unable to read CalDAV response body. Retry the request.',
+      `Unable to read CalDAV response body. ${outcomeOf(method)}`,
     );
   } finally {
     signal.removeEventListener('abort', onAbort);
@@ -215,7 +220,7 @@ export const request = async (
 
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-      if (controller.signal.aborted) throw timeoutError();
+      if (controller.signal.aborted) throw timeoutError(method);
       let response: Response;
       try {
         response = await fetch(target.toString(), {
@@ -226,12 +231,12 @@ export const request = async (
           signal: controller.signal,
         });
       } catch (error) {
-        if (timedOut) throw timeoutError();
+        if (timedOut) throw timeoutError(method);
         throw error;
       }
       if (timedOut) {
         disposeResponseBody(response);
-        throw timeoutError();
+        throw timeoutError(method);
       }
 
       if ([301, 302, 303, 307, 308].includes(response.status)) {
@@ -248,19 +253,19 @@ export const request = async (
         disposeResponseBody(response);
         throw new CalDavAuthError(
           `CalDAV authentication failed (HTTP ${response.status}). ` +
-            'Check the app-specific password, not the server capability.',
+            `Check the app-specific password, not the server capability. ${outcomeText(false)}`,
         );
       }
       if (response.status === 412) {
         disposeResponseBody(response);
         throw new CalDavConflictError(
-          'CalDAV resource changed since it was read (HTTP 412). Re-read and retry.',
+          `CalDAV resource changed since it was read (HTTP 412). ${outcomeText(false)} Re-read and retry.`,
         );
       }
       if (response.status >= 400) {
         disposeResponseBody(response);
         throw new CalDavError(
-          `CalDAV ${method} failed with HTTP ${response.status}.`,
+          `CalDAV ${method} failed with HTTP ${response.status}. ${outcomeOf(method)}`,
         );
       }
 
@@ -273,10 +278,11 @@ export const request = async (
       ) {
         disposeResponseBody(response);
         controller.abort();
-        throw responseLimitError();
+        throw responseLimitError(method);
       }
 
       const body = await readResponseBody(
+        method,
         response,
         controller.signal,
         () => timedOut,
@@ -289,8 +295,9 @@ export const request = async (
     );
   } catch (error) {
     if (error instanceof CalDavError) throw error;
-    if (timedOut) throw timeoutError();
-    throw error;
+    if (timedOut) throw timeoutError(method);
+    // The original text can name hosts and addresses.
+    throw new CalDavError(`CalDAV request failed. ${outcomeOf(method)}`);
   } finally {
     clearTimeout(timeout);
   }

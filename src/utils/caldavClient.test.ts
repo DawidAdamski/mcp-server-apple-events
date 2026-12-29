@@ -492,16 +492,44 @@ describe('request — auth and transport', () => {
     const error = await pending.catch((reason) => reason);
 
     expect(error).toBeInstanceOf(CalDavError);
-    expect(error.message).toMatch(/30 seconds|timed out/i);
+    expect(error.message).toMatch(
+      /timed out after 30 seconds\. Nothing was changed\.$/,
+    );
     expect(late.cancel).toHaveBeenCalledTimes(1);
   });
 
-  it('propagates a non-timeout fetch failure', async () => {
+  it.each([
+    ['REPORT', 'Nothing was changed.'],
+    [
+      'PUT',
+      'The change may have been saved. Check with a read tool before you retry.',
+    ],
+  ])('states the outcome of a failed %s', async (method, outcome) => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockRejectedValueOnce(new Error('private host'))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(new Response(null, { status: 412 }))
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+    const message = () =>
+      request(method, OK, CREDS).catch((error) => error.message);
+
+    expect(await message()).toBe(`CalDAV request failed. ${outcome}`);
+    expect(await message()).toBe(
+      `CalDAV ${method} failed with HTTP 500. ${outcome}`,
+    );
+    expect(await message()).toContain('(HTTP 412). Nothing was changed.');
+    expect(await message()).toMatch(/\(HTTP 401\)\..* Nothing was changed\.$/);
+  });
+
+  it('hides the text of a non-timeout fetch failure', async () => {
     jest
       .spyOn(global, 'fetch')
       .mockRejectedValueOnce(new Error('network failure'));
 
-    await expect(request('GET', OK, CREDS)).rejects.toThrow('network failure');
+    await expect(request('GET', OK, CREDS)).rejects.toThrow(
+      'CalDAV request failed. Nothing was changed.',
+    );
   });
 
   it('times out while waiting for response headers and aborts the fetch', async () => {
@@ -516,7 +544,9 @@ describe('request — auth and transport', () => {
     const error = await pending.catch((reason) => reason);
 
     expect(error).toBeInstanceOf(CalDavError);
-    expect(error.message).toMatch(/30 seconds|timed out/i);
+    expect(error.message).toMatch(
+      /timed out after 30 seconds\. Nothing was changed\.$/,
+    );
     expect(error.message).not.toContain(CREDS.password);
     expect(signals[0]?.aborted).toBe(true);
   });
@@ -568,7 +598,9 @@ describe('request — auth and transport', () => {
     expect(signals[0]?.aborted).toBe(true);
     expect(redirect.cancel).toHaveBeenCalledTimes(1);
     expect(error).toBeInstanceOf(CalDavError);
-    expect(error.message).toMatch(/30 seconds|timed out/i);
+    expect(error.message).toMatch(
+      /timed out after 30 seconds\. Nothing was changed\.$/,
+    );
   });
 
   it('times out while reading a response body and cancels the stream', async () => {
@@ -603,7 +635,9 @@ describe('request — auth and transport', () => {
     const error = await pending.catch((reason) => reason);
 
     expect(error).toBeInstanceOf(CalDavError);
-    expect(error.message).toMatch(/30 seconds|timed out/i);
+    expect(error.message).toMatch(
+      /timed out after 30 seconds\. Nothing was changed\.$/,
+    );
     expect(hanging).toBeDefined();
     expect(cancel).toHaveBeenCalledTimes(1);
   });

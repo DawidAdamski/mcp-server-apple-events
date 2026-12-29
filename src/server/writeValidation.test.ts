@@ -36,6 +36,9 @@ describe('default writes through real validation and result handling', () => {
         ).toBe(true);
       }
       expect(create).not.toHaveBeenCalled();
+      await expect(
+        client.callTool({ name: 'unknown_tool', arguments: {} }),
+      ).rejects.toMatchObject({ code: -32602 });
       const result = await client.callTool({
         name: 'reminders_write',
         arguments: {

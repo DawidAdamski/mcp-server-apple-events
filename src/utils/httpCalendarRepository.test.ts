@@ -212,7 +212,9 @@ describe('network calendar', () => {
     const { repo, client } = setup();
     await repo.deleteEvent('123');
     expect(client.delete).toHaveBeenCalledWith('calendar_events', '123');
-    await expect(repo.deleteEvent('999')).rejects.toThrow();
+    await expect(repo.deleteEvent('999')).rejects.toThrow(
+      'Calendar event not found or ambiguous. Call calendar_read with dates for current ids. Nothing was changed.',
+    );
     expect(client.delete).toHaveBeenCalledTimes(1);
   });
 });
@@ -269,6 +271,22 @@ it('writes a present, empty alarm list to clear alarms on the next sync', async 
   await repo.updateEvent({ id: '123', alarms: [] });
   expect(codec.encryptEvent).toHaveBeenCalledWith(
     expect.objectContaining({ alarms: [] }),
+  );
+});
+
+it('hides the text of encryption errors', async () => {
+  const { repo, codec } = setup();
+  codec.encryptEvent.mockImplementationOnce(() => {
+    throw new Error('secret');
+  });
+  await expect(repo.updateEvent({ id: '123', title: 'A' })).rejects.toThrow(
+    'Cannot encrypt the event. No changes were sent.',
+  );
+  codec.decryptEvent.mockImplementationOnce(() => {
+    throw new Error('secret');
+  });
+  await expect(repo.findEventById('123')).rejects.toThrow(
+    'Cannot decrypt this event. Check the encryption key.',
   );
 });
 

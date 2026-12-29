@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** fields have the same names and formats in input and output: `list`, `calendar`, `notes`, `isCompleted`, `timeZone`, `tags`, a word for `priority`, and minutes for `alarms`. `clearAlarms` is removed; send an empty `alarms` array. The README lists every change.
 - **Breaking:** a create or update returns the same record as a read by `id`. An invitation returns the event's `id`, `title` and the invited addresses.
 - Arguments are validated before the server asks for confirmation.
+- A failed call says whether data changed. After a possible change, it asks to check before a retry. "Not found" errors name the tool that lists current ids or names.
+- **Breaking:** an unknown tool name is a protocol error (code -32602) instead of a tool result.
 - **Breaking:** a call with an unknown field fails and names the allowed fields. Before, the field was ignored, so a misspelled filter returned every record.
 - **Breaking:** the server asks the user before deletions, invitations and changes to events with attendees. `--confirm invite|destructive|all|off` sets the policy. `--require-write-confirmation` is removed; use `--confirm all`.
 - The question names the item and shows what other people will receive. It uses an MCP form, or a macOS dialog if the client has no forms. The server waits 170 seconds, and refuses if the item changed in the meantime or the text is too long to show.
@@ -27,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The priority filter finds reminders with any EventKit priority: 1 to 4 is high, 6 to 9 is low.
 - Refuse to rename or delete a list when two lists share the name.
+- Error results no longer contain raw process output, which could include private text. With `NODE_ENV=development` or `DEBUG`, the server writes it to stderr.
 - Repair the pnpm `onlyBuiltDependencies` list, which held single characters.
 
 ### Added

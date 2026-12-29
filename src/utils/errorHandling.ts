@@ -6,22 +6,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { ValidationError } from '../validation/schemas.js';
 
-const USER_ACTIONABLE_PERMISSION_PATTERNS = [
-  /permission denied/i,
-  /permission is write-only/i,
-  /access denied/i,
-  /not authorized.*(calendar|reminders)/i,
-  /System Settings > Privacy & Security/i,
-  /full calendar access/i,
-  /full reminder access/i,
-] as const;
-
-function isUserActionablePermissionError(message: string): boolean {
-  return USER_ACTIONABLE_PERMISSION_PATTERNS.some((pattern) =>
-    pattern.test(message),
-  );
-}
-
 /**
  * Custom error class for user-facing CLI failures (e.g., not found, invalid
  * input). Lives in this leaf module so it's importable from both repository
@@ -34,44 +18,69 @@ export class CliUserError extends Error {
   }
 }
 
-/**
- * Determines if the application is running in development mode.
- * Development mode is enabled when:
- * - NODE_ENV is set to 'development', OR
- * - DEBUG environment variable is set to any truthy value
- *
- * This allows detailed error messages to be shown in development
- * while keeping production error messages generic for security.
- */
-export function isDevelopmentMode(): boolean {
-  return (
-    process.env.NODE_ENV === 'development' ||
-    (!!process.env.DEBUG && process.env.DEBUG !== '')
-  );
+export type PermissionDomain = 'reminders' | 'calendars';
+
+/** A permission failure that the `event` CLI reported. */
+export class CliPermissionError extends Error {
+  constructor(
+    message: string,
+    public readonly domain: PermissionDomain,
+  ) {
+    super(message);
+    this.name = 'CliPermissionError';
+  }
 }
 
 /**
- * Creates a descriptive error message, showing validation details in dev mode.
+ * A failure whose raw text may hold private data. The model sees `summary`;
+ * `detail` goes to stderr in development mode only.
+ *
+ * The code that throws states whether a change may have happened. That holds
+ * because every handler makes at most one changing call, and makes it last.
  */
+export class CliInternalError extends Error {
+  constructor(
+    readonly summary: string,
+    readonly detail: string,
+  ) {
+    super(summary);
+    this.name = 'CliInternalError';
+  }
+}
+
+/** @param mayHaveChanged Whether the failed step was itself a change. */
+export const outcomeText = (mayHaveChanged: boolean): string =>
+  mayHaveChanged
+    ? 'The change may have been saved. Check with a read tool before you retry.'
+    : 'Nothing was changed.';
+
+/** Set NODE_ENV=development or DEBUG to get original errors on stderr. */
+export function isDevelopmentMode(): boolean {
+  return process.env.NODE_ENV === 'development' || !!process.env.DEBUG;
+}
+
+function logDetail(operation: string, detail: string): void {
+  if (isDevelopmentMode()) {
+    process.stderr.write(`Failed to ${operation}: ${detail}\n`);
+  }
+}
+
 function createErrorMessage(operation: string, error: unknown): string {
-  const message =
-    error instanceof Error ? error.message : 'System error occurred';
-  const isDev = isDevelopmentMode();
-
-  // For validation and CLI user errors, always return the detailed message.
   if (error instanceof ValidationError || error instanceof CliUserError) {
-    return message;
+    return error.message;
   }
-
-  // Permission failures are user-actionable and should stay visible in production.
-  if (isUserActionablePermissionError(message)) {
-    return `Failed to ${operation}: ${message}`;
+  if (error instanceof CliPermissionError) {
+    return `Failed to ${operation}: ${error.message}`;
   }
-
-  // For other errors, be generic in production.
-  return isDev
-    ? `Failed to ${operation}: ${message}`
-    : `Failed to ${operation}: System error occurred`;
+  if (error instanceof CliInternalError) {
+    logDetail(operation, error.detail);
+    return `Failed to ${operation}: ${error.summary}`;
+  }
+  logDetail(
+    operation,
+    error instanceof Error ? (error.stack ?? error.message) : String(error),
+  );
+  return `Failed to ${operation}: internal error. If this was a change, check with a read tool before you retry.`;
 }
 
 /**

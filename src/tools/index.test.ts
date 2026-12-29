@@ -379,9 +379,10 @@ describe('handleToolCall', () => {
     'toString',
     'reminders_tasks',
   ])('rejects the unknown tool "%s"', async (name) => {
-    expect(await handleToolCall(name, {}, ask())).toEqual(
-      failure(`Unknown tool: ${name}`),
-    );
+    await expect(handleToolCall(name, {}, ask())).rejects.toMatchObject({
+      code: -32602,
+      message: expect.stringContaining(`Unknown tool: ${name}`),
+    });
   });
 
   it.each([

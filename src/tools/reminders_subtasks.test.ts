@@ -261,7 +261,9 @@ describe('reminders_subtasks_write tool', () => {
       });
 
       expect(result.isError).toBe(true);
-      expect(textOf(result)).toContain('Reorder array is missing');
+      expect(textOf(result)).toBe(
+        'order must list every subtask id once. Call reminders_read with the reminder id for current subtask ids. Nothing was changed.',
+      );
     });
   });
 

@@ -119,6 +119,12 @@ The host must support EventKit permission requests and declare the required usag
 
 When `event` detects a `notDetermined` status it calls `requestFullAccessToReminders` / `requestFullAccessToEvents`. Run `./check-permissions.sh` from the same host context to diagnose access; running it in a terminal checks that terminal's permissions only. Usage descriptions are required for protected resources; see [Apple's app distribution guidance](https://help.apple.com/xcode/mac/current/en.lproj/dev91fe7130a.html).
 
+### What an error says about your data
+
+An error of the server itself ends with `Nothing was changed.` or asks to check with a read tool before a retry. Do not repeat a write before that check, because it may have been saved.
+
+Set `DEBUG=1` to write the original error to the server's stderr. It can contain private titles and notes, so read it before you share it.
+
 ### Calendar read errors or missing prompts
 
 For `Failed to read calendar events`, enable **Full Calendar Access** for the calling application under `System Settings > Privacy & Security > Calendars`. If no prompt appears, check that the host supports EventKit permissions and declares the usage descriptions, then restart it and retry. AppleScript Automation approval is separate from EventKit Calendar and Reminders approval.
