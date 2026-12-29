@@ -1,25 +1,41 @@
+import { CONFIRM_POLICIES } from '../types/index.js';
 import { CLI_HELP, parseServerOptions } from './options.js';
 
 describe('server startup options', () => {
-  it('defaults to no server write confirmation', () => {
+  it('asks before destructive changes by default', () => {
     expect(parseServerOptions([])).toEqual({
-      requireWriteConfirmation: false,
+      confirm: 'destructive',
       help: false,
     });
   });
 
-  it('enables confirmation only with the explicit flag', () => {
-    expect(parseServerOptions(['--require-write-confirmation'])).toEqual({
-      requireWriteConfirmation: true,
-      help: false,
-    });
+  it.each(CONFIRM_POLICIES)('accepts --confirm %s', (policy) => {
+    expect(parseServerOptions(['--confirm', policy]).confirm).toBe(policy);
+    expect(parseServerOptions([`--confirm=${policy}`]).confirm).toBe(policy);
+    expect(CLI_HELP).toContain(`\n  ${policy} `);
   });
 
   it.each([
+    [['--confirm', 'none']],
+    [['--confirm=']],
+    [['--confirm', 'OFF']],
+  ])('names the allowed values for %j', (args) => {
+    expect(() => parseServerOptions(args)).toThrow(
+      '--confirm must be one of: invite, destructive, all, off.',
+    );
+  });
+
+  it.each([
+    '--require-write-confirmation',
     '--require-write-confirmation=false',
-    '--require-write-confirmation=true',
-    '--require-write-confirmation=1',
     '--no-require-write-confirmation',
+  ])('names the replacement for %s', (arg) => {
+    expect(() => parseServerOptions([arg])).toThrow('Use --confirm all');
+  });
+
+  it.each([
+    '--confirm',
+    '--no-confirm',
     '--unknown',
     'false',
     '--help=false',
@@ -27,19 +43,8 @@ describe('server startup options', () => {
     expect(() => parseServerOptions([arg])).toThrow();
   });
 
-  it('rejects a separate value rather than silently interpreting it', () => {
-    expect(() =>
-      parseServerOptions(['--require-write-confirmation', 'false']),
-    ).toThrow();
-  });
-
-  it.each([
-    '--help',
-    '-h',
-  ])('supports %s without starting the server', (arg) => {
+  it.each(['--help', '-h'])('supports %s', (arg) => {
     expect(parseServerOptions([arg]).help).toBe(true);
-    expect(CLI_HELP).toContain('--require-write-confirmation');
-    expect(CLI_HELP).toContain('default: off');
-    expect(CLI_HELP).toContain('invitations');
+    expect(CLI_HELP).toContain('default: destructive');
   });
 });

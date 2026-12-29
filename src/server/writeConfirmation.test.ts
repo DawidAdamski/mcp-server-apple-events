@@ -10,7 +10,7 @@ import {
   McpError,
 } from '@modelcontextprotocol/sdk/types.js';
 import * as handlers from '../tools/handlers/index.js';
-import type { ServerConfig } from '../types/index.js';
+import { CONFIRM_POLICIES, type ServerConfig } from '../types/index.js';
 import { getRepositories } from '../utils/repositoryFactory.js';
 import { APPROVAL_TIMEOUT_MS, MAX_FORM_LENGTH } from './approval.js';
 import { askWithDialog } from './nativeDialog.js';
@@ -86,7 +86,7 @@ describe('write confirmation over MCP', () => {
 
   async function connect(
     supportsForms = true,
-    config: Partial<ServerConfig> = { requireWriteConfirmation: true },
+    config: Partial<ServerConfig> = { confirm: 'all' },
   ): Promise<void> {
     testServer = server(config);
     client = new Client(
@@ -132,19 +132,19 @@ describe('write confirmation over MCP', () => {
 
   it.each(
     writes,
-  )('dispatches %s by default without forms', async (name, args, handler) => {
-    await connect(false, {});
+  )('dispatches %s under off without forms', async (name, args, handler) => {
+    await connect(false, { confirm: 'off' });
     const result = await client.callTool({ name, arguments: args });
     expect(result.isError).toBe(false);
     expect(handler).toHaveBeenCalledWith(args);
     expect(confirm).not.toHaveBeenCalled();
     expect(client.getInstructions()).toContain(
-      'Server write confirmation is disabled',
+      'does not ask the user to approve',
     );
   });
 
-  it('skips elicitation even when the default host supports forms', async () => {
-    await connect(true, {});
+  it('does not ask under off when the host supports forms', async () => {
+    await connect(true, { confirm: 'off' });
     const result = await client.callTool({
       name: 'reminders_delete',
       arguments: { id: 'example' },
@@ -154,10 +154,10 @@ describe('write confirmation over MCP', () => {
   });
 
   it('isolates settings across instances and snapshots startup config', async () => {
-    const config = { requireWriteConfirmation: true };
+    const config: Partial<ServerConfig> = { confirm: 'all' };
     await connect(false, config);
-    config.requireWriteConfirmation = false;
-    const other = server({ requireWriteConfirmation: false });
+    config.confirm = 'off';
+    const other = server({ confirm: 'off' });
     const otherClient = new Client({ name: 'other', version: '1' });
     const [a, b] = InMemoryTransport.createLinkedPair();
     try {
@@ -171,15 +171,28 @@ describe('write confirmation over MCP', () => {
       expect((await client.callTool(request)).isError).toBe(true);
       expect(handlers.handleDeleteReminder).toHaveBeenCalledTimes(1);
       expect(client.getInstructions()).toContain(
-        'Every write requires explicit user confirmation',
+        'asks the user to approve every change',
       );
       expect(otherClient.getInstructions()).toContain(
-        'Server write confirmation is disabled',
+        'does not ask the user to approve',
       );
     } finally {
       await otherClient.close();
       await other.close();
     }
+  });
+
+  it('by default asks before a deletion but not before a new reminder', async () => {
+    await connect(true, {});
+    const created = await client.callTool({
+      name: 'reminders_write',
+      arguments: { action: 'create', title: 'Example' },
+    });
+    expect(created.isError).toBe(false);
+    expect(confirm).not.toHaveBeenCalled();
+    expect((await deleteOne()).isError).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(client.getInstructions()).toContain('to approve deletions');
   });
 
   it('keeps location, URL and list edits behind the same write confirmation', async () => {
@@ -201,7 +214,7 @@ describe('write confirmation over MCP', () => {
   });
 
   it('rejects an unknown action before confirmation or execution', async () => {
-    await connect(false, {});
+    await connect(false, { confirm: 'off' });
     const result = await client.callTool({
       name: 'reminders_write',
       arguments: { action: 'invalid' },
@@ -220,8 +233,8 @@ describe('write confirmation over MCP', () => {
       arguments: {
         ...args,
         confirmed: true,
-        requireWriteConfirmation: false,
-        config: { requireWriteConfirmation: false },
+        confirm: 'off',
+        config: { confirm: 'off' },
       },
     });
     expect(result.isError).toBe(true);
@@ -407,17 +420,14 @@ describe('write confirmation over MCP', () => {
     expect(handlers.handleUpdateCalendarEvent).not.toHaveBeenCalled();
   });
 
-  describe.each([
-    false,
-    true,
-  ])('reads with requireWriteConfirmation=%s', (required) => {
+  describe.each(CONFIRM_POLICIES)('reads under %s', (policy) => {
     it.each([
       ['reminders_read', handlers.handleReadReminders],
       ['reminders_lists_read', handlers.handleReadReminderLists],
       ['calendar_read', handlers.handleReadCalendarEvents],
       ['calendar_calendars_read', handlers.handleReadCalendars],
     ] as const)('permits %s reads without confirmation support', async (name, handler) => {
-      await connect(false, { requireWriteConfirmation: required });
+      await connect(false, { confirm: policy });
       const result = await client.callTool({
         name,
         arguments: {},

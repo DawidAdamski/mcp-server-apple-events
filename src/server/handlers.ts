@@ -11,7 +11,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { handleToolCall, TOOLS } from '../tools/index.js';
-import type { ServerConfig } from '../types/index.js';
+import type { ConfirmPolicy } from '../types/index.js';
 import { askForApproval } from './approval.js';
 import {
   buildPromptResponse,
@@ -25,11 +25,8 @@ import {
  */
 export function registerHandlers(
   server: Server,
-  config: Pick<ServerConfig, 'requireWriteConfirmation'> = {},
+  policy: ConfirmPolicy = 'destructive',
 ): void {
-  // Capture startup policy once; neither tool data nor later config mutations
-  // can change this instance's confirmation boundary.
-  const policy = config.requireWriteConfirmation === true ? 'all' : 'off';
   // Handler for listing available tools
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: TOOLS,

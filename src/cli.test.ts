@@ -12,20 +12,14 @@ describe('built CLI', () => {
       encoding: 'utf8',
     });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('default: off');
+    expect(result.stdout).toContain('default: destructive');
     expect(result.stderr).toBe('');
   });
 
   it.each([
-    { args: ['--require-write-confirmation=false'] },
+    { args: ['--require-write-confirmation'] },
+    { args: ['--confirm', 'none'] },
     { args: ['--unknown'] },
-    { args: ['--no-require-write-confirmation'] },
-    {
-      args: ['--require-write-confirmation', '--no-require-write-confirmation'],
-    },
-    {
-      args: ['--no-require-write-confirmation', '--require-write-confirmation'],
-    },
     { args: ['--no-help'] },
   ])('rejects $args on stderr without starting MCP', ({ args }) => {
     const result = spawnSync(process.execPath, ['dist/index.js', ...args], {
@@ -34,19 +28,15 @@ describe('built CLI', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('Invalid server options:');
-    expect(result.stderr).not.toContain('write confirmation is disabled');
   });
 
   it.each([
-    false,
-    true,
-  ])('passes requireWriteConfirmation=%s to the running server', async (required) => {
+    'off',
+    'all',
+  ])('passes --confirm %s to the running server', async (policy) => {
     const transport = new StdioClientTransport({
       command: process.execPath,
-      args: [
-        'dist/index.js',
-        ...(required ? ['--require-write-confirmation'] : []),
-      ],
+      args: ['dist/index.js', '--confirm', policy],
       stderr: 'pipe',
     });
     // Without form support the server would open a real dialog.
@@ -57,6 +47,7 @@ describe('built CLI', () => {
     client.setRequestHandler(ElicitRequestSchema, async () => ({
       action: 'decline',
     }));
+    const required = policy === 'all';
     let diagnostic = '';
     transport.stderr?.on('data', (data: Buffer) => {
       diagnostic += data.toString();
@@ -65,8 +56,8 @@ describe('built CLI', () => {
       await client.connect(transport);
       expect(client.getInstructions()).toContain(
         required
-          ? 'Every write requires explicit user confirmation'
-          : 'Server write confirmation is disabled',
+          ? 'asks the user to approve every change'
+          : 'does not ask the user to approve',
       );
       // Neither call reaches an account: the first lacks an approval and has no
       // lookup before the question, and the second lacks a title.
@@ -86,9 +77,7 @@ describe('built CLI', () => {
       expect(JSON.stringify(result)).toContain(
         required ? 'did not approve' : 'title',
       );
-      expect(diagnostic.includes('write confirmation is disabled')).toBe(
-        !required,
-      );
+      expect(diagnostic.includes('--confirm off')).toBe(!required);
     } finally {
       await client.close();
     }

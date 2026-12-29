@@ -210,7 +210,13 @@ export interface Calendar {
 }
 
 /** Which changes a person must approve. Set only at startup. */
-export type ConfirmPolicy = 'invite' | 'destructive' | 'all' | 'off';
+export const CONFIRM_POLICIES = [
+  'invite',
+  'destructive',
+  'all',
+  'off',
+] as const;
+export type ConfirmPolicy = (typeof CONFIRM_POLICIES)[number];
 
 /**
  * Server configuration
@@ -218,8 +224,8 @@ export type ConfirmPolicy = 'invite' | 'destructive' | 'all' | 'off';
 export interface ServerConfig {
   name: string;
   version: string;
-  /** Startup-only policy. Defaults to false; never read from tool arguments. */
-  requireWriteConfirmation?: boolean;
+  /** Defaults to `destructive`. Never read from tool arguments. */
+  confirm?: ConfirmPolicy;
 }
 
 /**

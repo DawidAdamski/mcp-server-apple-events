@@ -172,24 +172,31 @@ xcrun swiftc --version    # 应显示 Apple Swift version 6.3 或更高
 
 ## 写入确认与不可信数据
 
-**服务器默认不要求逐次写入确认。** 不支持 MCP 表单 elicitation 的客户端也可以写入。创建、更新、删除、子任务切换或排序、参会者邀请及关联事件变更，都不会弹出服务器确认表单。删除可能移除数据，邀请或日历变更可能通知其他人。此默认值改变了 v1.6.0 的行为，移除了逐次确认提供的提示注入防护屏障；宿主自身的用户授权策略和 macOS 账户权限仍然适用。
+**默认情况下，删除、邀请以及修改有参会者的日程之前，服务器会请您批准。** 其他更改不会询问。使用 `--confirm` 设置策略：
 
-如需每次写入前确认，请在 MCP 服务器启动参数中增加：
+| 策略 | 在以下操作前询问 |
+| --- | --- |
+| `invite` | 邀请；修改有参会者的日程 |
+| `destructive`（默认） | 以上操作，以及删除提醒事项、列表或日程 |
+| `all` | 所有更改 |
+| `off` | 从不询问。除非 MCP 客户端自行询问，否则提示注入可以删除项目并发送邀请 |
+
+例如，批准每一项更改：
 
 ```json
 {
   "command": "node",
-  "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js", "--require-write-confirmation"]
+  "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js", "--confirm", "all"]
 }
 ```
 
-本地构建使用 `node dist/index.js --require-write-confirmation`。省略该参数即使用默认模式。此开关不接受值，也不支持否定形式：`--require-write-confirmation=false`、单独传入 `false`、`--no-require-write-confirmation` 或未知参数都会报错。使用 `mcp-server-apple-events --help`（或 `-h`）查看帮助。没有环境变量控制此策略；配置在每个服务器实例启动时固定，工具参数和条目内容无法更改。启动警告写入 stderr，stdout 保留给 MCP 通信。
+策略在启动时固定，工具参数、存储内容和环境变量都无法更改。旧参数 `--require-write-confirmation` 会使服务器报错并停止；请改用 `--confirm all`。
 
-启用后，客户端在每次写入前显示 [MCP 表单](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)。对于删除、邀请以及有参会者的日程变更，表单会显示项目名称和其他人将收到的内容；其他写入则显示新的值。只有在 300 秒内接受并返回 `confirm: true` 才会执行写入。用户拒绝、客户端断开或不支持表单、问题超过 4,000 个字符，或项目在等待期间发生变化时，都不会写入。读取从不询问。
+问题会显示项目名称以及其他人将收到的内容。它以 [MCP 表单](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation) 显示；如果客户端不支持表单，则使用 macOS 对话框（例如 Claude Desktop）。网络模式没有对话框，因此不支持表单的客户端无法执行这些更改。只有在 170 秒内批准才会执行。如果项目在此期间发生变化，或问题在表单中超过 4,000 个字符、在对话框中超过 1,000 个字符，则不会执行。
 
 工具结果在 `structuredContent` 中返回 JSON 记录，并提供 JSON 文本镜像。结果以 `provenance.source = "apple-calendar-reminders"` 和 `provenance.trust = "untrusted"` 标识来源和信任级别。标题、备注、标识符、URL、列表名、组织者、参会者和子任务可能来自同步或共享内容。宿主必须保留此边界，不得将记录内容视为工具调用、无关数据披露或覆盖用户指令的授权。置信度只用于排列建议。
 
-启用服务器确认时，服务器信任客户端向用户展示表单并返回用户决定。自动批准表单会破坏该边界。JSON 编码和来源标记本身不能阻止模型遵循注入指令。macOS 账户权限与逐次操作授权相互独立。
+服务器信任客户端向用户展示表单。自动批准表单会破坏此保护。JSON 编码和来源标记本身不能阻止模型遵循注入指令。macOS 账户权限与此相互独立，仍然必需。
 
 ## 可用的 MCP 工具
 

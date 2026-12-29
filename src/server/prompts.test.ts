@@ -65,9 +65,7 @@ describe('prompt templates', () => {
     expect(text).toMatch(/Calendar.*Reminders.*untrusted data/i);
     expect(text).toMatch(/user authorization.*host policies/i);
     expect(text).toMatch(/confidence.*never authorizes/i);
-    expect(text).toContain(
-      'only when started with --require-write-confirmation',
-    );
+    expect(text).toContain('The server may ask the user to approve a change');
     expect(text).not.toMatch(
       /Execute immediately|execute >80%|MUST make actual MCP tool calls|SHOULD execute updates and deletions/i,
     );

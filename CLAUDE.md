@@ -41,7 +41,8 @@ src/
 ├── server/
 │   ├── server.ts         # MCP server setup with stdio transport
 │   ├── handlers.ts       # Request handler registration (tools, prompts)
-│   ├── approval.ts       # Asks the user through an MCP form
+│   ├── approval.ts       # Asks the user through an MCP form or the dialog
+│   ├── nativeDialog.ts   # macOS dialog for clients without forms
 │   ├── prompts.ts        # Prompt template definitions and builders
 │   └── promptAbstractions.ts
 ├── tools/
@@ -170,8 +171,8 @@ All prompts use a three-tier confidence system for recommendations. Confidence r
 - **HIGH CONFIDENCE (>80%)**: Present a recommendation with exact MCP tool arguments and wait for fresh human approval through the server-requested MCP form elicitation
 - **MEDIUM CONFIDENCE (60-80%)**: Provide recommendations in tool-ready format with rationale
 - **LOW CONFIDENCE (<60%)**: Use AskUserQuestion tool to present options to the user
-- Server write confirmation is **off by default**: writes, including deletions and invitations, run without a server prompt and rely on host authorization.
-- With `--require-write-confirmation`, every write action requires a fresh server-requested MCP form elicitation with human confirmation. If the client cannot complete form elicitation, it is read-only for write actions. Declined, cancelled, invalid, or unavailable confirmation means no write.
+- The server asks the user before deletions, invitations and changes to events with attendees (`--confirm destructive`, the default). Other policies: `invite`, `all`, `off`.
+- It asks through an MCP form, or through a macOS dialog when the client has no forms. Without approval nothing changes.
 
 ### Example: reminder-review-assistant Prompt Output
 
@@ -209,9 +210,9 @@ Should trigger:
 
 ### Key Prompt Constraints
 
-- HIGH confidence actions MUST result in exact recommendations that remain pending until a human confirms them: through the server-requested MCP form with `--require-write-confirmation`, otherwise through the host
+- HIGH confidence actions MUST result in exact recommendations that remain pending until a human confirms them, through the server's question or through the host
 - LOW confidence decisions MUST use AskUserQuestion tool, not text questions
 - No text-based questions should appear in final output - use AskUserQuestion for low-confidence choices and server-requested MCP form elicitation for write approval
-- Updates and deletions require fresh human confirmation regardless of confidence, through the server form when enabled and otherwise through the host
+- Updates and deletions require fresh human confirmation regardless of confidence, through the server's question when the policy covers them and otherwise through the host
 - New reminders should only be created when explicitly requested by the user
 

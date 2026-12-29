@@ -33,7 +33,7 @@ try {
     startServer({
       name: packageJson.name,
       version: packageJson.version,
-      requireWriteConfirmation: options.requireWriteConfirmation,
+      confirm: options.confirm,
     }).catch(() => {
       process.exit(1);
     });

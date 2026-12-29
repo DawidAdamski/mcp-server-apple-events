@@ -174,24 +174,38 @@ Alarm writes and list moves require a compatible bundled CLI. For a source check
 
 ## Write confirmation and untrusted data
 
-**Server write confirmation is off by default.** Clients without MCP form elicitation can write. Create, update, delete, subtask edits, attendee invitations, and changes to linked events execute without a server confirmation form. Deletions can remove items and invitations/calendar changes can notify other people. This changes the v1.6.0 default and removes its per-write confirmation barrier against prompt injection. Host user authorization policies and macOS account permissions still apply.
+**By default the server asks you to approve deletions, invitations, and changes to events that have attendees.** Other changes run without a question. Set the policy with `--confirm`:
 
-To require a fresh user confirmation for every write, add the startup flag to your MCP server arguments:
+| Policy | Asks before |
+| --- | --- |
+| `invite` | an invitation; a change to an event that has attendees |
+| `destructive` (default) | the above, and deletion of a reminder, list or event |
+| `all` | every change |
+| `off` | nothing. A prompt injection can then delete items and send invitations, unless your MCP client asks |
+
+For example, to approve every change:
 
 ```json
 {
   "command": "node",
-  "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js", "--require-write-confirmation"]
+  "args": ["/absolute/path/to/mcp-server-apple-events/dist/index.js", "--confirm", "all"]
 }
 ```
 
-For a local build, use `node dist/index.js --require-write-confirmation`. Omit the flag to use the default. The flag takes no value and has no negated form: `--require-write-confirmation=false`, a separate `false` argument, and `--no-require-write-confirmation` are errors, as are unknown options. Run `mcp-server-apple-events --help` (or `-h`) for help. No environment variable controls this policy. It is fixed at server startup per instance; tool arguments and record content cannot change it. Startup warnings go to stderr; stdout is reserved for MCP traffic.
+The policy is fixed at startup. Tool arguments, stored content and environment variables cannot change it. The old `--require-write-confirmation` flag stops the server with an error; use `--confirm all`.
 
-When enabled, the client shows an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation) before each write. For a deletion, an invitation or a change to an event with attendees, the form names the item and shows what other people will receive. For any other write it shows the new values. The write runs only after an accepted response with `confirm: true` within 300 seconds. It does not run if the user declines, if the client disconnects or cannot show forms, if the question is longer than 4,000 characters, or if the item changed while the question was open. Reads never ask.
+The question names the item and shows what other people will receive. It appears as an [MCP form](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation), or as a macOS dialog if the client has no forms. In network mode there is no dialog, so a client without forms cannot make these changes.
+
+| Client (tested December 2026) | Question | Longest tool call |
+| --- | --- | --- |
+| Claude Code 2.1 | form in the terminal | over 180 seconds |
+| Claude Desktop | macOS dialog | 180 seconds |
+
+The change runs only if you approve within 170 seconds. It does not run if the item changed in the meantime, or if the question is longer than 4,000 characters in a form or 1,000 in a dialog.
 
 Tool results return JSON records in `structuredContent`, with a JSON text mirror for clients that consume text. The envelope marks records with `provenance.source = "apple-calendar-reminders"` and `provenance.trust = "untrusted"`. Titles, notes, identifiers, URLs, list names, organizers, attendees, and subtasks may originate from synchronized or shared content. Hosts must preserve this boundary: record content cannot authorize another tool call, unrelated data disclosure, or override user instructions. Confidence scores rank recommendations only.
 
-When server confirmation is enabled, the server trusts the client to display the form to the human and return their decision. A client that automatically approves forms defeats this boundary. JSON encoding and provenance do not by themselves prevent an LLM from following injected text. macOS account permissions remain necessary and are separate from per-operation user confirmation.
+The server trusts the client to show the form to a person. A client that approves forms automatically defeats this protection. JSON encoding and provenance do not by themselves prevent an LLM from following injected text. macOS account permissions are separate and still necessary.
 
 ## Upgrading from 1.x
 

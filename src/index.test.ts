@@ -53,7 +53,7 @@ describe('index', () => {
     expect(mockStartServer).toHaveBeenCalledWith({
       name: 'apple-events-mcp',
       version: '0.11.0',
-      requireWriteConfirmation: false,
+      confirm: 'destructive',
     });
   });
 

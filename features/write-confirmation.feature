@@ -39,9 +39,9 @@ Feature: User authorization for Calendar and Reminders writes
       | response                 |
       | decline                  |
       | cancel                   |
-      | accept without confirm   |
-      | accept with false        |
-      | accept with string true  |
+      | accept without a choice  |
+      | accept, Do not approve   |
+      | accept, unknown choice   |
       | transport failure        |
 
   Scenario: The question names the item

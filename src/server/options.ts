@@ -1,37 +1,52 @@
 import { parseArgs } from 'node:util';
+import { CONFIRM_POLICIES, type ConfirmPolicy } from '../types/index.js';
 
 export const CLI_HELP = `Usage: apple-events-mcp [options]
 
 Options:
-  --require-write-confirmation  Require a fresh MCP form for every write (default: off).
-  -h, --help                    Show this help and exit.
+  --confirm <policy>  Changes that the user must approve (default: destructive).
+  -h, --help          Show this help and exit.
 
-By default, writes including deletions and attendee invitations execute without
-server confirmation, including on hosts without MCP form elicitation. This removes
-the per-write confirmation barrier against prompt injection. Host authorization
-and macOS permissions still apply. With --require-write-confirmation, rejected,
-cancelled, failed or unavailable confirmation blocks the write.
+Policies:
+  invite       Invitations, and changes to events that have attendees.
+  destructive  The above, and deletions of reminders, lists and events.
+  all          Every change.
+  off          Nothing. The host must authorize changes. A prompt injection can
+               then delete items and send invitations.
 
-The confirmation flag takes no value and has no --no- form.
-No environment variable controls this policy.
+The server asks through an MCP form, or through a macOS dialog if the client has
+no forms. Without approval nothing changes. No environment variable controls
+this policy.
 `;
 
+const REMOVED_FLAG = /^--(no-)?require-write-confirmation(=|$)/;
+
+const isPolicy = (value: string): value is ConfirmPolicy =>
+  (CONFIRM_POLICIES as readonly string[]).includes(value);
+
 export function parseServerOptions(args: string[]): {
-  requireWriteConfirmation: boolean;
+  confirm: ConfirmPolicy;
   help: boolean;
 } {
+  if (args.some((arg) => REMOVED_FLAG.test(arg))) {
+    throw new Error(
+      '--require-write-confirmation was removed. Use --confirm all to approve every change.',
+    );
+  }
   const { values } = parseArgs({
     args,
     options: {
-      'require-write-confirmation': { type: 'boolean', default: false },
+      confirm: { type: 'string', default: 'destructive' },
       help: { type: 'boolean', short: 'h', default: false },
     },
     strict: true,
     allowPositionals: false,
     allowNegative: false,
   });
-  return {
-    requireWriteConfirmation: values['require-write-confirmation'],
-    help: values.help,
-  };
+  if (!isPolicy(values.confirm)) {
+    throw new Error(
+      `--confirm must be one of: ${CONFIRM_POLICIES.join(', ')}.`,
+    );
+  }
+  return { confirm: values.confirm, help: values.help };
 }

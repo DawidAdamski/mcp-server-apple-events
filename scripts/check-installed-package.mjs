@@ -21,7 +21,7 @@ assert.equal(await executeEventCliPlain(['--version']), expected);
 const client = new Client({ name: 'package-check', version: '1' });
 const transport = new StdioClientTransport({
   command: process.execPath,
-  args: [join(installed, 'dist/index.js'), '--require-write-confirmation'],
+  args: [join(installed, 'dist/index.js'), '--confirm', 'all'],
 });
 try {
   await client.connect(transport);

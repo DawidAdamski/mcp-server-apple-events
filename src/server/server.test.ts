@@ -90,21 +90,22 @@ describe('Server Module', () => {
       };
       expect(callOptions.capabilities).not.toHaveProperty('resources');
 
-      expect(registerHandlers).toHaveBeenCalledWith(mockServerInstance, {
-        requireWriteConfirmation: false,
-      });
+      expect(registerHandlers).toHaveBeenCalledWith(
+        mockServerInstance,
+        'destructive',
+      );
       expect(_server).toBe(mockServerInstance);
     });
   });
 
-  it('rejects non-boolean programmatic policy values', () => {
+  it('rejects an unknown policy', () => {
     expect(() =>
       createServer({
         name: 'bad',
         version: '1',
-        requireWriteConfirmation: 'false' as unknown as boolean,
+        confirm: 'none' as unknown as 'off',
       }),
-    ).toThrow('must be a boolean');
+    ).toThrow('confirm must be one of');
   });
 
   describe('startServer', () => {
@@ -125,20 +126,19 @@ describe('Server Module', () => {
       );
     });
 
-    it('logs disabled confirmation only to stderr', async () => {
+    it('warns on stderr only when nothing asks', async () => {
       const stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
       const stdout = jest.spyOn(process.stdout, 'write');
       try {
-        await startServer({ name: 'default', version: '1' });
+        await startServer({ name: 'off', version: '1', confirm: 'off' });
         expect(stderr).toHaveBeenCalledWith(
-          expect.stringContaining('write confirmation is disabled'),
+          expect.stringContaining('--confirm off'),
         );
         expect(stdout).not.toHaveBeenCalled();
         stderr.mockClear();
         await startServer({
-          name: 'required',
+          name: 'default',
           version: '1',
-          requireWriteConfirmation: true,
         });
         expect(stderr).not.toHaveBeenCalled();
         expect(stdout).not.toHaveBeenCalled();
@@ -218,9 +218,10 @@ describe('Server Module', () => {
 
       expect(mockServer).toHaveBeenCalledTimes(1);
       expect(mockStdioServerTransport).toHaveBeenCalledTimes(1);
-      expect(registerHandlers).toHaveBeenCalledWith(mockServerInstance, {
-        requireWriteConfirmation: false,
-      });
+      expect(registerHandlers).toHaveBeenCalledWith(
+        mockServerInstance,
+        'destructive',
+      );
     });
 
     describe('signal handlers', () => {

@@ -63,7 +63,9 @@ The server uses the first channel that is available:
    macOS only. Cancel is the default button.
 3. Otherwise the call is refused.
 
-Both channels wait at most 300 seconds.
+Both channels wait at most 170 seconds, because Claude Desktop cancels a tool
+call after 180. The form offers a required choice between `Approve` and `Do not
+approve`. A checkbox was tested and was easy to submit unticked.
 
 | Outcome | Result (`isError: true`, except approval) |
 | --- | --- |
@@ -194,10 +196,19 @@ Desktop and Claude Code with the user's agreement. Record for each client:
 If neither channel works in the user's main client, ask the user to choose
 `destructive` or `invite` for it. Do not start phase 2 before that answer.
 
+Result, 2026-12-29:
+
+| Client | Form | Dialog | Long call |
+| --- | --- | --- | --- |
+| Claude Code 2.1.358 | yes | yes | moved to the background after 120 seconds, still running after 180 |
+| Claude Desktop | no | yes | canceled after 180 seconds |
+
+So the dialog is built, and `destructive` works in both clients.
+
 ### Phase 1: questions, without a policy change
 
 Add `describe`, the cleaning function, the outcome table, the second check and
-the 300-second limit. They apply when the old flag is set. The default stays
+the time limit. They apply when the old flag is set. The default stays
 off, so nothing changes for a normal start.
 
 1. Contract: `handleToolCall(name, args, { policy, approve, signal })` with
@@ -206,7 +217,7 @@ off, so nothing changes for a normal start.
    own `describe` uses the text for "any other write", which is also its `key`.
    In this phase the old flag selects `all`, and its absence `off`.
 2. The form is used when `getClientCapabilities()?.elicitation?.form` is set.
-   Only an `accept` action with `confirm: true` is `approved`. Any other answer,
+   Only an `accept` action with `decision: "Approve"` is `approved`. Any other answer,
    and the SDK error `InvalidParams`, is `declined`. `RequestTimeout` is
    `timeout`. Any other error is `unavailable`.
 3. `signal` comes from the request and goes to `elicitInput` and `execFile`. The

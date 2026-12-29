@@ -365,7 +365,7 @@ const buildReminderReviewAssistantPrompt = (
             'Ask for critical missing context before final guidance.',
             'Keep recommendations grounded in Apple Reminders native capabilities.',
             'Do not create NEW reminders unless the user explicitly requests it. Updates and deletions also require user authorization under host policies regardless of confidence.',
-            'Use AskUserQuestion to clarify preferences with clear options. Follow host user authorization policies. A separate server-requested MCP confirmation form is used only with --require-write-confirmation.',
+            'Use AskUserQuestion to clarify preferences with clear options. Follow host user authorization policies. The server may ask the user to approve a change.',
             'For critical decisions (e.g., whether to complete a task, delete items, or adjust dates), present 2-4 options with descriptions using AskUserQuestion.',
             ...ASK_USER_QUESTION_EXAMPLES,
             ...CORE_CONSTRAINTS,

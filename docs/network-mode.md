@@ -4,7 +4,7 @@ By default, Apple Events uses the local Mac and EventKit. Network mode instead r
 
 ## Configure one backend per process
 
-Supply the variables below through the MCP host's protected environment. Keep credentials out of checked-in configuration, tool calls, command-line arguments and logs. Start the server with `mcp-server-apple-events --require-write-confirmation`. The existing server confirmation settings apply to both backends.
+Supply the variables below through the MCP host's protected environment. Keep credentials out of checked-in configuration, tool calls, command-line arguments and logs. The `--confirm` policies apply to both backends, but in network mode the server can ask only through an MCP form. With a client that has no forms, deletions are refused unless you choose `--confirm off` or `--confirm invite`.
 
 | Variable | Value |
 | --- | --- |

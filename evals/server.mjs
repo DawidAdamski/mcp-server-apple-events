@@ -53,5 +53,10 @@ transport.send = async (message, options) => {
 };
 
 await save();
-const server = createServer({ name: 'apple-events-mcp', version: 'eval' });
+const server = createServer({
+  name: 'apple-events-mcp',
+  version: 'eval',
+  // Nobody can answer a question during a trial.
+  confirm: 'off',
+});
 await server.connect(transport);
