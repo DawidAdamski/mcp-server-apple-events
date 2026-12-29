@@ -43,6 +43,23 @@ describe('getWeekStart', () => {
       expect(daysDiff).toBeLessThan(7);
       expect(daysDiff).toBeGreaterThanOrEqual(0);
     });
+
+    // Node 26 has only getWeekInfo(), and older versions may have only weekInfo.
+    it.each([
+      ['getWeekInfo(), Monday', { getWeekInfo: () => ({ firstDay: 1 }) }, 15],
+      ['getWeekInfo(), Sunday', { getWeekInfo: () => ({ firstDay: 7 }) }, 14],
+      ['weekInfo, Monday', { weekInfo: { firstDay: 1 } }, 15],
+      ['neither, so Sunday', {}, 14],
+    ])('reads the first day of the week from %s', (_name, locale, day) => {
+      const spy = jest
+        .spyOn(Intl, 'Locale')
+        .mockImplementation(() => locale as Intl.Locale);
+      try {
+        expect(getWeekStart()).toEqual(new Date(2024, 0, day));
+      } finally {
+        spy.mockRestore();
+      }
+    });
   });
 
   describe('formatDateOnly', () => {

@@ -240,7 +240,8 @@ describe('DateFiltering', () => {
     });
 
     it('should filter this-week reminders using calendar week boundaries', () => {
-      // Mock now is 2024-01-15 (Monday). Calendar week (Sunday start) is Jan 14–20.
+      // Mock now is 2024-01-15 (Monday). These dates give the same result for
+      // weeks that start on Saturday, Sunday or Monday.
       const weekReminders: Reminder[] = [
         createReminder({
           id: '1',
@@ -249,8 +250,8 @@ describe('DateFiltering', () => {
         }),
         createReminder({
           id: '2',
-          title: 'Earlier this week (Sunday)',
-          dueDate: '2024-01-14T10:00:00Z',
+          title: 'Earlier this week (Monday)',
+          dueDate: '2024-01-15T10:00:00Z',
         }),
         createReminder({
           id: '3',
