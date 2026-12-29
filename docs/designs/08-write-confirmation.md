@@ -98,6 +98,17 @@ bidirectional characters become spaces; names are cut at 120 characters, other
 text at 500, always with `… (cut)`. Email addresses are never cut. The argument
 block is cut at 2,000 characters.
 
+### Server instructions
+
+One sentence replaces the current one about `--require-write-confirmation`:
+
+| Policy | Sentence |
+| --- | --- |
+| `invite` | `The server asks the user to approve invitations and changes to events that have attendees.` |
+| `destructive` | `The server asks the user to approve deletions, invitations and changes to events that have attendees.` |
+| `all` | `The server asks the user to approve every change.` |
+| `off` | `The server does not ask the user to approve changes.` |
+
 ### Data flow
 
 1. `handleToolCall` finds the tool, clones and validates the arguments.
@@ -140,7 +151,7 @@ block is cut at 2,000 characters.
 | --- | --- |
 | `src/server/options.ts`, `src/index.ts` | `--confirm`; help text; error for the old flag |
 | `src/types/index.ts` | `ConfirmPolicy`; `ServerConfig.confirm?: ConfirmPolicy`, default `destructive`; remove `requireWriteConfirmation` |
-| `src/server/server.ts` | Validate the policy; instruction text per policy; startup warning only for `off` |
+| `src/server/server.ts` | Validate the policy; the instruction sentence above; startup warning only for `off` |
 | `src/server/handlers.ts` | Replace the callback with the approval channels |
 | `src/server/nativeDialog.ts` | New, only if phase 0 succeeds |
 | `src/tools/registry.ts` | Optional `describe` per operation |

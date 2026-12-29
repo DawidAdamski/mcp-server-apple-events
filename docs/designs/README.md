@@ -23,7 +23,7 @@ Write confirmation comes early because the tool split alone enforces nothing.
 | 5 | [4: Bounded responses](04-bounded-responses.md) | 2, 3 |
 | 6 | [5: Output contract and field names](05-output-contract.md) | 2, 3, 4 |
 | 7 | [6: Tool descriptions](06-tool-descriptions.md) | 2 to 5 |
-| 8 | [7: Actionable errors](07-actionable-errors.md) | 2, 3 |
+| 8 | [7: Actionable errors](07-actionable-errors.md) | 2, 3, 5 |
 
 ## Decisions that apply to every design
 
